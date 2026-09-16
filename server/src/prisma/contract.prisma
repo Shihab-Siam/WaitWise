@@ -1,0 +1,193 @@
+
+// use prisma-next
+
+// -------------------------
+// ENUMS
+// -------------------------
+
+// use prisma-next
+
+enum UserRole {
+  @@type("pg/text@1")
+
+  PATIENT
+  STAFF
+  ADMIN
+}
+
+enum AppointmentStatus {
+  @@type("pg/text@1")
+
+  BOOKED
+  CHECKED_IN
+  WAITING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum QueueStatus {
+  @@type("pg/text@1")
+
+  WAITING
+  CALLED
+  IN_PROGRESS
+  COMPLETED
+  SKIPPED
+  CANCELLED
+}
+
+enum ConsultationStatus {
+  @@type("pg/text@1")
+
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+// -------------------------
+// USER
+// -------------------------
+
+model User {
+  id           Int       @id @default(autoincrement())
+  email        String    @unique
+  passwordHash String
+  name         String
+  phone        String?
+  role         UserRole  @default(PATIENT)
+
+  appointments  Appointment[]
+  queueEntries  QueueEntry[]
+  consultations Consultation[]
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @default(now())
+}
+
+// -------------------------
+// CLINIC
+// -------------------------
+
+model Clinic {
+  id           Int       @id @default(autoincrement())
+  name         String
+  address      String
+  phone        String?
+  latitude     Float?
+  longitude    Float?
+
+  doctors      Doctor[]
+  appointments Appointment[]
+
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @default(now())
+}
+
+// -------------------------
+// DOCTOR
+// -------------------------
+
+model Doctor {
+  id              Int       @id @default(autoincrement())
+  name            String
+  specialization  String?
+  phone           String?
+  roomNumber      String?
+
+  clinicId        Int
+  clinic          Clinic    @relation(fields: [clinicId], references: [id])
+
+  appointments    Appointment[]
+  consultations   Consultation[]
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @default(now())
+}
+
+// -------------------------
+// APPOINTMENT
+// -------------------------
+
+model Appointment {
+  id              Int               @id @default(autoincrement())
+
+  patientId       Int
+  patient         User              @relation(fields: [patientId], references: [id])
+
+  doctorId        Int
+  doctor          Doctor            @relation(fields: [doctorId], references: [id])
+
+  clinicId        Int
+  clinic          Clinic            @relation(fields: [clinicId], references: [id])
+
+  appointmentDate DateTime
+  tokenNumber     Int
+
+  status          AppointmentStatus @default(BOOKED)
+
+  queueEntry      QueueEntry?
+  consultation    Consultation?
+
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @default(now())
+
+  @@unique([doctorId, appointmentDate, tokenNumber])
+}
+
+// -------------------------
+// QUEUE ENTRY
+// -------------------------
+
+model QueueEntry {
+  id             Int         @id @default(autoincrement())
+
+  appointmentId  Int         @unique
+  appointment    Appointment @relation(fields: [appointmentId], references: [id])
+
+  patientId      Int
+  patient        User        @relation(fields: [patientId], references: [id])
+
+  queueNumber    Int
+  status         QueueStatus @default(WAITING)
+
+  checkedInAt    DateTime?
+  calledAt       DateTime?
+  startedAt      DateTime?
+  completedAt    DateTime?
+
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @default(now())
+
+  @@unique([appointmentId, queueNumber])
+}
+
+// -------------------------
+// CONSULTATION
+// -------------------------
+
+model Consultation {
+  id             Int                  @id @default(autoincrement())
+
+  appointmentId  Int                  @unique
+  appointment    Appointment          @relation(fields: [appointmentId], references: [id])
+
+  patientId      Int
+  patient        User                 @relation(fields: [patientId], references: [id])
+
+  doctorId       Int
+  doctor         Doctor               @relation(fields: [doctorId], references: [id])
+
+  status         ConsultationStatus   @default(IN_PROGRESS)
+
+  startedAt      DateTime?
+  completedAt    DateTime?
+
+  notes          String?
+
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @default(now())
+}
+
+

@@ -1,0 +1,60 @@
+# ===== Dependencies =====
+node_modules/
+.pnp
+.pnp.js
+
+# ===== Environment (NEVER commit secrets) =====
+.env
+.env.local
+.env.*.local
+*.env
+
+# ===== Build output =====
+dist/
+build/
+out/
+
+# ===== Logs =====
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ===== OS =====
+.DS_Store
+Thumbs.db
+ehthumbs.db
+
+# ===== Editor / IDE =====
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ===== AI tool configs (personal, don't share) =====
+.agents/
+.claude/
+.cursor/
+.devin/
+.aider*
+
+# ===== React Native / Expo =====
+mobile/.expo/
+mobile/dist/
+mobile/web-build/
+mobile/ios/Pods/
+mobile/android/.gradle/
+
+# ===== Python (ml folder) =====
+ml/__pycache__/
+ml/*.pyc
+ml/.venv/
+ml/venv/
+ml/.ipynb_checkpoints/
+
+# ===== Node package manager files =====
+.npm/
+.yarn/
+.pnpm-store/

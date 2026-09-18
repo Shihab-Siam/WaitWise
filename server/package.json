@@ -14,7 +14,11 @@
     "db:status": "prisma migration status",
     "postinstall": "prisma skills sync || exit 0"
   },
-  "keywords": ["waitwise", "queue", "healthcare"],
+  "keywords": [
+    "waitwise",
+    "queue",
+    "healthcare"
+  ],
   "author": "Your Name",
   "license": "ISC",
   "dependencies": {
@@ -24,6 +28,7 @@
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "jsonwebtoken": "^9.0.2",
+    "temporal-polyfill": "^1.0.5",
     "zod": "^4.1.13"
   },
   "devDependencies": {

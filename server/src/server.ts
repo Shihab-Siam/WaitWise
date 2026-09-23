@@ -3,11 +3,10 @@ import 'temporal-polyfill/full/global';
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
-import express from "express";
-import cors from "cors";
-import dotenv from "dotenv";
 
 import authRoutes from "./routes/auth.routes.ts";
+import clinicRoutes from "./routes/clinic.routes.ts";
+import appointmentRoutes from "./routes/appointment.routes.ts";
 import { errorHandler } from "./middleware/error.middleware.ts";
 
 dotenv.config();
@@ -38,8 +37,10 @@ app.get("/health/db", async (_req, res) => {
   }
 });
 
-// Auth routes
+// Routes
 app.use("/api/auth", authRoutes);
+app.use("/api/clinics", clinicRoutes);
+app.use("/api/appointments", appointmentRoutes);
 
 // Global error handler (must be last)
 app.use(errorHandler);

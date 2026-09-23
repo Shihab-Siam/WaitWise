@@ -1,0 +1,11 @@
+import { Router } from "express";
+import * as appointmentController from "../controllers/appointment.controller.ts";
+import { requireAuth } from "../middleware/auth.middleware.ts";
+
+const router = Router();
+
+router.post("/", requireAuth, appointmentController.book);
+router.get("/my", requireAuth, appointmentController.myAppointments);
+router.get("/:id", requireAuth, appointmentController.detail);
+
+export default router;

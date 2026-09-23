@@ -14,3 +14,8 @@
 - Runtime: write `Temporal.Now.instant()`, not `new Date()`
 - Read: values come back as `Temporal.Instant` with `.epochMilliseconds`
 - Requires `import 'temporal-polyfill/full/global'` as first line of entry
+
+## Query builders are lazy
+`.where(...)`, `.orderBy(...)` etc. return a builder.
+You MUST terminate with `.all()` / `.first()` / `.count()` / `.create()` / etc.
+Otherwise Express serializes the builder object and you get garbage.

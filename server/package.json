@@ -6,6 +6,7 @@
   "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
+    "listen-queue": "tsx src/scripts/listen-queue.ts",
     "build": "tsc",
     "start": "node dist/server.js",
     "test": "echo \"No tests yet\" && exit 0",
@@ -28,6 +29,8 @@
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "jsonwebtoken": "^9.0.2",
+    "socket.io": "^4.8.3",
+    "socket.io-client": "^4.8.3",
     "temporal-polyfill": "^1.0.5",
     "zod": "^4.1.13"
   },

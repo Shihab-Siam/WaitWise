@@ -11,10 +11,13 @@ import type { RegisterInput, LoginInput } from "../utils/validation.ts";
 type UserRecord = {
   id: number;
   email: string;
+  username: string;
   passwordHash: string;
   name: string;
   phone: string | null;
   role: UserRole;
+  emailVerified: boolean;
+  phoneVerified: boolean;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -33,19 +36,23 @@ function issueTokens(user: UserRecord) {
 }
 
 export async function registerUser(input: RegisterInput) {
-  const existing = await db.orm.public.User
-    .where({ email: input.email })
-    .first();
+  const [emailTaken, usernameTaken] = await Promise.all([
+    db.orm.public.User.where({ email: input.email }).first(),
+    db.orm.public.User.where({ username: input.username }).first(),
+  ]);
 
-  if (existing) {
+  if (emailTaken) {
     throw Object.assign(new Error("Email already registered"), { status: 409 });
+  }
+  if (usernameTaken) {
+    throw Object.assign(new Error("Username already taken"), { status: 409 });
   }
 
   const passwordHash = await hashPassword(input.password);
 
-  // Prisma Next: fields passed directly, NOT wrapped in { data }
   const user = (await db.orm.public.User.create({
     email: input.email,
+    username: input.username,
     passwordHash,
     name: input.name,
     phone: input.phone ?? null,
@@ -101,4 +108,13 @@ export async function getCurrentUser(userId: number) {
   }
 
   return sanitize(user);
+}
+
+export async function findUserById(id: number): Promise<UserRecord | null> {
+  return (await db.orm.public.User.where({ id }).first()) as UserRecord | null;
+}
+
+export async function checkUsernameAvailable(username: string) {
+  const existing = await db.orm.public.User.where({ username }).first();
+  return { username, available: !existing };
 }

@@ -7,6 +7,9 @@ const router = Router();
 router.post("/register", authController.register);
 router.post("/login", authController.login);
 router.post("/refresh", authController.refresh);
+router.get("/check-username", authController.checkUsername);
 router.get("/me", requireAuth, authController.me);
+router.post("/otp/request", requireAuth, authController.requestOtp);
+router.post("/otp/confirm", requireAuth, authController.confirmOtp);
 
 export default router;

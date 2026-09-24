@@ -41,6 +41,15 @@ export function initSocket(server: HttpServer) {
       console.log(`→ ${s.id} joined ${room}`);
     });
 
+    socket.on("post:join", ({ postId }: { postId: number }) => {
+      socket.join(postRoom(postId));
+      console.log(`→ ${s.id} joined ${postRoom(postId)}`);
+    });
+
+    socket.on("post:leave", ({ postId }: { postId: number }) => {
+      socket.leave(postRoom(postId));
+    });
+
     socket.on("queue:leave", ({ doctorId, date }: { doctorId: number; date: string }) => {
       socket.leave(roomName(doctorId, date));
     });
@@ -60,6 +69,20 @@ export function roomName(doctorId: number, date: string) {
 export function broadcastQueueUpdate(doctorId: number, date: string, payload: unknown) {
   if (!io) return;
   io.to(roomName(doctorId, date)).emit("queue:update", payload);
+}
+
+export function postRoom(postId: number) {
+  return `post:${postId}`;
+}
+
+export function broadcastPostUpdate(postId: number, payload: unknown) {
+  if (!io) return;
+  io.to(postRoom(postId)).emit("post:update", payload);
+}
+
+export function broadcastFeedNewPost(payload: unknown) {
+  if (!io) return;
+  io.emit("feed:new-post", payload);
 }
 
 export function getIo() {

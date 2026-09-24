@@ -8,8 +8,11 @@ import authRoutes from "./routes/auth.routes.ts";
 import clinicRoutes from "./routes/clinic.routes.ts";
 import appointmentRoutes from "./routes/appointment.routes.ts";
 import queueRoutes from "./routes/queue.routes.ts";
+import communityRoutes from "./routes/community.routes.ts";
+
 import { errorHandler } from "./middleware/error.middleware.ts";
 import { initSocket } from "./socket/index.ts";
+
 
 dotenv.config();
 
@@ -41,6 +44,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/clinics", clinicRoutes);
 app.use("/api/appointments", appointmentRoutes);
 app.use("/api/queue", queueRoutes);
+app.use("/api/community", communityRoutes);
 
 app.use(errorHandler);
 

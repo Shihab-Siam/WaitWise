@@ -14,7 +14,13 @@ type QueueSnapshot = {
   lastUpdated: string;
 };
 
-export default function HomeScreen({ onLogout }: { onLogout: () => void }) {
+export default function HomeScreen({
+  onLogout,
+  onOpenCommunity,
+}: {
+  onLogout: () => void;
+  onOpenCommunity: () => void;
+}) {
   const [user, setUser] = useState<StoredUser | null>(null);
   const [snapshot, setSnapshot] = useState<QueueSnapshot | null>(null);
   const [connected, setConnected] = useState(false);
@@ -78,7 +84,18 @@ export default function HomeScreen({ onLogout }: { onLogout: () => void }) {
           </Text>
           <Text style={{ color: "#6B7280" }}>{snapshot?.waitingCount ?? 0} waiting</Text>
         </View>
-
+        <Pressable
+          onPress={onOpenCommunity}
+          style={{
+            backgroundColor: "#2563EB",
+            padding: 14,
+            borderRadius: 10,
+            marginBottom: 16,
+            alignItems: "center",
+          }}
+        >
+          <Text style={{ color: "white", fontWeight: "700" }}>💬 Open Community</Text>
+        </Pressable>
         <Text style={{ fontSize: 18, fontWeight: "700", marginBottom: 8 }}>My appointments</Text>
         {appointments.length === 0 && <Text style={{ color: "#6B7280" }}>No appointments yet</Text>}
         {appointments.map((a) => (

@@ -4,6 +4,8 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import LoginScreen from "./src/screens/LoginScreen";
 import HomeScreen from "./src/screens/HomeScreen";
+import CommunityScreen from "./src/screens/CommunityScreen";
+import PostDetailScreen from "./src/screens/PostDetailScreen";
 import { getToken } from "./src/store/auth";
 
 const Stack = createNativeStackNavigator();
@@ -27,9 +29,33 @@ export default function App() {
       <NavigationContainer>
         <Stack.Navigator screenOptions={{ headerShown: false }}>
           {loggedIn ? (
-            <Stack.Screen name="Home">
-              {() => <HomeScreen onLogout={() => setLoggedIn(false)} />}
-            </Stack.Screen>
+            <>
+              <Stack.Screen name="Home">
+                {({ navigation }) => (
+                  <HomeScreen
+                    onLogout={() => setLoggedIn(false)}
+                    onOpenCommunity={() => navigation.navigate("Community" as never)}
+                  />
+                )}
+              </Stack.Screen>
+              <Stack.Screen name="Community">
+                {({ navigation }) => (
+                  <CommunityScreen
+                    onOpenPost={(id) =>
+                      navigation.navigate("PostDetail" as never, { postId: id } as never)
+                    }
+                  />
+                )}
+              </Stack.Screen>
+              <Stack.Screen name="PostDetail">
+                {({ navigation, route }) => (
+                  <PostDetailScreen
+                    postId={(route.params as any).postId}
+                    onBack={() => navigation.goBack()}
+                  />
+                )}
+              </Stack.Screen>
+            </>
           ) : (
             <Stack.Screen name="Login">
               {() => <LoginScreen onLogin={() => setLoggedIn(true)} />}

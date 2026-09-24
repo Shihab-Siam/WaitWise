@@ -1,0 +1,42 @@
+import * as SecureStore from "expo-secure-store";
+
+const TOKEN_KEY = "waitwise_access_token";
+const REFRESH_KEY = "waitwise_refresh_token";
+const USER_KEY = "waitwise_user";
+
+export type StoredUser = {
+  id: number;
+  email: string;
+  username: string;
+  name: string;
+  role: "PATIENT" | "STAFF" | "ADMIN";
+  emailVerified: boolean;
+  phoneVerified: boolean;
+};
+
+export async function setToken(token: string) {
+  await SecureStore.setItemAsync(TOKEN_KEY, token);
+}
+
+export async function getToken(): Promise<string | null> {
+  return SecureStore.getItemAsync(TOKEN_KEY);
+}
+
+export async function setRefreshToken(token: string) {
+  await SecureStore.setItemAsync(REFRESH_KEY, token);
+}
+
+export async function setUser(user: StoredUser) {
+  await SecureStore.setItemAsync(USER_KEY, JSON.stringify(user));
+}
+
+export async function getUser(): Promise<StoredUser | null> {
+  const raw = await SecureStore.getItemAsync(USER_KEY);
+  return raw ? JSON.parse(raw) : null;
+}
+
+export async function clearToken() {
+  await SecureStore.deleteItemAsync(TOKEN_KEY);
+  await SecureStore.deleteItemAsync(REFRESH_KEY);
+  await SecureStore.deleteItemAsync(USER_KEY);
+}

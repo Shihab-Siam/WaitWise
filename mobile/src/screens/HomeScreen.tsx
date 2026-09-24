@@ -52,11 +52,14 @@ export default function HomeScreen({
 
       socket = io(SOCKET_URL, { auth: { token }, transports: ["websocket"] });
 
-      socket.on("connect", () => {
-        setConnected(true);
-        const today = new Date().toISOString().slice(0, 10);
-        socket?.emit("queue:join", { doctorId: 1, date: today });
-      });
+      const onConnect = () => {
+	  setConnected(true);
+	  const today = new Date().toISOString().slice(0, 10);
+	  socket?.emit("queue:join", { doctorId: 1, date: today });
+      };
+
+      socket.on("connect", onConnect);
+      if (socket.connected) onConnect();		
 
       socket.on("queue:update", (payload: QueueSnapshot) => setSnapshot(payload));
       socket.on("disconnect", () => setConnected(false));

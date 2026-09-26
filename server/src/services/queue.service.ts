@@ -1,5 +1,6 @@
 import { db } from "../prisma/db.ts";
 import { broadcastQueueUpdate } from "../socket/index.ts";
+import { logQueueEvent } from "./queue-event.service.ts";
 
 function toDateKey(d: Temporal.Instant): string {
   return new Date((d as any).epochMilliseconds).toISOString().slice(0, 10);
@@ -47,11 +48,12 @@ export async function checkIn(patientId: number, appointmentId: number) {
 
   const entry = await db.orm.public.QueueEntry.create({
     appointmentId,
-    patientId,
     queueNumber,
     status: "WAITING",
     checkedInAt: Temporal.Now.instant(),
   });
+
+  await logQueueEvent(entry.id, "CHECKED_IN", { queueNumber });
 
   await db.orm.public.Appointment
     .where({ id: appointmentId })
@@ -92,7 +94,6 @@ export async function getQueueSnapshot(doctorId: number, dateKey: string) {
       ? {
           queueNumber: currentServing.queueNumber,
           status: currentServing.status,
-          patientId: currentServing.patientId,
         }
       : null,
     waitingCount: waiting.length,
@@ -132,6 +133,8 @@ export async function advanceQueue(
         status: "COMPLETED",
         completedAt: Temporal.Now.instant(),
       });
+
+    await logQueueEvent(current.id, "COMPLETED");
   }
 
   const next = entries.find((e) => e.status === "WAITING");
@@ -142,6 +145,8 @@ export async function advanceQueue(
         status: "CALLED",
         calledAt: Temporal.Now.instant(),
       });
+
+    await logQueueEvent(next.id, "CALLED", { queueNumber: next.queueNumber });
 
     await db.orm.public.Appointment
       .where({ id: next.appointmentId })

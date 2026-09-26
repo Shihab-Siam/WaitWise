@@ -185,8 +185,14 @@ export async function toggleReaction(
   userId: number,
   input: { postId?: number; commentId?: number; type: "LIKE" | "DISLIKE" }
 ) {
-  if (!input.postId && !input.commentId) {
-    throw Object.assign(new Error("Must specify postId or commentId"), { status: 400 });
+  const hasPost = typeof input.postId === "number";
+  const hasComment = typeof input.commentId === "number";
+
+  if (hasPost === hasComment) {
+    throw Object.assign(
+      new Error("Reaction must target exactly one of postId or commentId"),
+      { status: 400 }
+    );
   }
 
   const all = await db.orm.public.Reaction.all();
@@ -198,15 +204,12 @@ export async function toggleReaction(
   );
 
   if (existing && existing.type === input.type) {
-    // Toggle off
     await db.orm.public.Reaction.where({ id: existing.id }).delete();
   } else if (existing) {
-    // Change reaction type
     await db.orm.public.Reaction
       .where({ id: existing.id })
       .update({ type: input.type });
   } else {
-    // New reaction
     await db.orm.public.Reaction.create({
       userId,
       postId: input.postId ?? null,
@@ -215,7 +218,6 @@ export async function toggleReaction(
     });
   }
 
-  // Broadcast updated counts
   if (input.postId) {
     const counts = await reactionCountsForPost(input.postId);
     broadcastPostUpdate(input.postId, {
@@ -233,7 +235,7 @@ export async function toggleReaction(
     if (comment) {
       broadcastPostUpdate(comment.postId, {
         kind: "comment-reactions",
-	postId: comment.postId,
+        postId: comment.postId,
         commentId: input.commentId,
         likes: counts.likes,
         dislikes: counts.dislikes,

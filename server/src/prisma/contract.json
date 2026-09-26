@@ -20,6 +20,10 @@
       "model": "Consultation",
       "namespace": "public"
     },
+    "delayReport": {
+      "model": "DelayReport",
+      "namespace": "public"
+    },
     "doctor": {
       "model": "Doctor",
       "namespace": "public"
@@ -28,8 +32,16 @@
       "model": "Post",
       "namespace": "public"
     },
+    "prediction": {
+      "model": "Prediction",
+      "namespace": "public"
+    },
     "queueEntry": {
       "model": "QueueEntry",
+      "namespace": "public"
+    },
+    "queueEvent": {
+      "model": "QueueEvent",
       "namespace": "public"
     },
     "rating": {
@@ -96,6 +108,56 @@
               {
                 "name": "COMPLETED",
                 "value": "COMPLETED"
+              },
+              {
+                "name": "CANCELLED",
+                "value": "CANCELLED"
+              }
+            ]
+          },
+          "DelayReportStatus": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "PENDING",
+                "value": "PENDING"
+              },
+              {
+                "name": "VERIFIED",
+                "value": "VERIFIED"
+              },
+              {
+                "name": "REJECTED",
+                "value": "REJECTED"
+              },
+              {
+                "name": "RESOLVED",
+                "value": "RESOLVED"
+              }
+            ]
+          },
+          "QueueEventType": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "CHECKED_IN",
+                "value": "CHECKED_IN"
+              },
+              {
+                "name": "CALLED",
+                "value": "CALLED"
+              },
+              {
+                "name": "STARTED",
+                "value": "STARTED"
+              },
+              {
+                "name": "COMPLETED",
+                "value": "COMPLETED"
+              },
+              {
+                "name": "SKIPPED",
+                "value": "SKIPPED"
               },
               {
                 "name": "CANCELLED",
@@ -279,6 +341,21 @@
                 },
                 "to": {
                   "model": "Consultation",
+                  "namespace": "public"
+                }
+              },
+              "delayReports": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "appointmentId"
+                  ]
+                },
+                "to": {
+                  "model": "DelayReport",
                   "namespace": "public"
                 }
               },
@@ -772,6 +849,126 @@
               "table": "consultation"
             }
           },
+          "DelayReport": {
+            "fields": {
+              "appointmentId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "delayMinutes": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "reason": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "reportedById": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "status": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "DelayReportStatus",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              }
+            },
+            "relations": {
+              "appointment": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "appointmentId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Appointment",
+                  "namespace": "public"
+                }
+              },
+              "reportedBy": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "reportedById"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "appointmentId": {
+                  "column": "appointmentId"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "delayMinutes": {
+                  "column": "delayMinutes"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "reason": {
+                  "column": "reason"
+                },
+                "reportedById": {
+                  "column": "reportedById"
+                },
+                "status": {
+                  "column": "status"
+                }
+              },
+              "namespaceId": "public",
+              "table": "delayReport"
+            }
+          },
           "Doctor": {
             "fields": {
               "clinicId": {
@@ -1033,6 +1230,114 @@
               "table": "post"
             }
           },
+          "Prediction": {
+            "fields": {
+              "actualAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "actualMinutes": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "confidence": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/float8@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "predictedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "predictedMinutes": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "queueEntryId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "userAccuracyRating": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "queueEntry": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "queueEntryId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "QueueEntry",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "actualAt": {
+                  "column": "actualAt"
+                },
+                "actualMinutes": {
+                  "column": "actualMinutes"
+                },
+                "confidence": {
+                  "column": "confidence"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "predictedAt": {
+                  "column": "predictedAt"
+                },
+                "predictedMinutes": {
+                  "column": "predictedMinutes"
+                },
+                "queueEntryId": {
+                  "column": "queueEntryId"
+                },
+                "userAccuracyRating": {
+                  "column": "userAccuracyRating"
+                }
+              },
+              "namespaceId": "public",
+              "table": "prediction"
+            }
+          },
           "QueueEntry": {
             "fields": {
               "appointmentId": {
@@ -1071,13 +1376,6 @@
                 }
               },
               "id": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/int4@1",
-                  "kind": "scalar"
-                }
-              },
-              "patientId": {
                 "nullable": false,
                 "type": {
                   "codecId": "pg/int4@1",
@@ -1136,19 +1434,33 @@
                   "namespace": "public"
                 }
               },
-              "patient": {
-                "cardinality": "N:1",
-                "nullable": false,
+              "events": {
+                "cardinality": "1:N",
                 "on": {
                   "localFields": [
-                    "patientId"
+                    "id"
                   ],
                   "targetFields": [
-                    "id"
+                    "queueEntryId"
                   ]
                 },
                 "to": {
-                  "model": "User",
+                  "model": "QueueEvent",
+                  "namespace": "public"
+                }
+              },
+              "predictions": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "queueEntryId"
+                  ]
+                },
+                "to": {
+                  "model": "Prediction",
                   "namespace": "public"
                 }
               }
@@ -1173,9 +1485,6 @@
                 "id": {
                   "column": "id"
                 },
-                "patientId": {
-                  "column": "patientId"
-                },
                 "queueNumber": {
                   "column": "queueNumber"
                 },
@@ -1191,6 +1500,90 @@
               },
               "namespaceId": "public",
               "table": "queueEntry"
+            }
+          },
+          "QueueEvent": {
+            "fields": {
+              "eventType": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "QueueEventType",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "metadata": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "queueEntryId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "timestamp": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "queueEntry": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "queueEntryId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "QueueEntry",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "eventType": {
+                  "column": "eventType"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "metadata": {
+                  "column": "metadata"
+                },
+                "queueEntryId": {
+                  "column": "queueEntryId"
+                },
+                "timestamp": {
+                  "column": "timestamp"
+                }
+              },
+              "namespaceId": "public",
+              "table": "queueEvent"
             }
           },
           "Rating": {
@@ -1525,6 +1918,21 @@
                   "namespace": "public"
                 }
               },
+              "comments": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "authorId"
+                  ]
+                },
+                "to": {
+                  "model": "Comment",
+                  "namespace": "public"
+                }
+              },
               "consultations": {
                 "cardinality": "1:N",
                 "on": {
@@ -1540,18 +1948,63 @@
                   "namespace": "public"
                 }
               },
-              "queueEntries": {
+              "delayReports": {
                 "cardinality": "1:N",
                 "on": {
                   "localFields": [
                     "id"
                   ],
                   "targetFields": [
-                    "patientId"
+                    "reportedById"
                   ]
                 },
                 "to": {
-                  "model": "QueueEntry",
+                  "model": "DelayReport",
+                  "namespace": "public"
+                }
+              },
+              "posts": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "authorId"
+                  ]
+                },
+                "to": {
+                  "model": "Post",
+                  "namespace": "public"
+                }
+              },
+              "ratings": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "Rating",
+                  "namespace": "public"
+                }
+              },
+              "reactions": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "Reaction",
                   "namespace": "public"
                 }
               },
@@ -2217,6 +2670,128 @@
                 }
               ]
             },
+            "delayReport": {
+              "checks": [
+                {
+                  "expression": "\"status\" IN ('PENDING', 'VERIFIED', 'REJECTED', 'RESOLVED')",
+                  "name": "delayReport_status_check_59be4f9c",
+                  "prefix": "delayReport_status_check"
+                }
+              ],
+              "columns": {
+                "appointmentId": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "delayMinutes": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nativeType": "int4",
+                  "nullable": false
+                },
+                "reason": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "reportedById": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": false
+                },
+                "status": {
+                  "codecId": "pg/text@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": "PENDING"
+                  },
+                  "nativeType": "text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "DelayReportStatus",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                }
+              },
+              "foreignKeys": [
+                {
+                  "source": {
+                    "columns": [
+                      "appointmentId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "delayReport"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "appointment"
+                  }
+                },
+                {
+                  "source": {
+                    "columns": [
+                      "reportedById"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "delayReport"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "user"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "appointmentId"
+                  ],
+                  "name": "delayReport_appointmentId_idx_682a8b58",
+                  "prefix": "delayReport_appointmentId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "reportedById"
+                  ],
+                  "name": "delayReport_reportedById_idx_4bd24876",
+                  "prefix": "delayReport_reportedById_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "doctor": {
               "columns": {
                 "clinicId": {
@@ -2374,6 +2949,92 @@
               },
               "uniques": []
             },
+            "prediction": {
+              "columns": {
+                "actualAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "nativeType": "timestamptz",
+                  "nullable": true
+                },
+                "actualMinutes": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": true
+                },
+                "confidence": {
+                  "codecId": "pg/float8@1",
+                  "nativeType": "float8",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nativeType": "int4",
+                  "nullable": false
+                },
+                "predictedAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "predictedMinutes": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": false
+                },
+                "queueEntryId": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": false
+                },
+                "userAccuracyRating": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": true
+                }
+              },
+              "foreignKeys": [
+                {
+                  "source": {
+                    "columns": [
+                      "queueEntryId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "prediction"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "queueEntry"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "queueEntryId"
+                  ],
+                  "name": "prediction_queueEntryId_idx_5167a6d8",
+                  "prefix": "prediction_queueEntryId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "queueEntry": {
               "checks": [
                 {
@@ -2418,11 +3079,6 @@
                     "expression": "autoincrement()",
                     "kind": "function"
                   },
-                  "nativeType": "int4",
-                  "nullable": false
-                },
-                "patientId": {
-                  "codecId": "pg/int4@1",
                   "nativeType": "int4",
                   "nullable": false
                 },
@@ -2473,34 +3129,9 @@
                     "namespaceId": "public",
                     "tableName": "appointment"
                   }
-                },
-                {
-                  "source": {
-                    "columns": [
-                      "patientId"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "queueEntry"
-                  },
-                  "target": {
-                    "columns": [
-                      "id"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "user"
-                  }
                 }
               ],
-              "indexes": [
-                {
-                  "columns": [
-                    "patientId"
-                  ],
-                  "name": "queueEntry_patientId_idx_e5f07e88",
-                  "prefix": "queueEntry_patientId_idx",
-                  "unique": false
-                }
-              ],
+              "indexes": [],
               "primaryKey": {
                 "columns": [
                   "id"
@@ -2511,14 +3142,92 @@
                   "columns": [
                     "appointmentId"
                   ]
-                },
-                {
-                  "columns": [
-                    "appointmentId",
-                    "queueNumber"
-                  ]
                 }
               ]
+            },
+            "queueEvent": {
+              "checks": [
+                {
+                  "expression": "\"eventType\" IN ('CHECKED_IN', 'CALLED', 'STARTED', 'COMPLETED', 'SKIPPED', 'CANCELLED')",
+                  "name": "queueEvent_eventType_check_ce1f01ce",
+                  "prefix": "queueEvent_eventType_check"
+                }
+              ],
+              "columns": {
+                "eventType": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "QueueEventType",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nativeType": "int4",
+                  "nullable": false
+                },
+                "metadata": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "queueEntryId": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": false
+                },
+                "timestamp": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "source": {
+                    "columns": [
+                      "queueEntryId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "queueEvent"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "queueEntry"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "queueEntryId"
+                  ],
+                  "name": "queueEvent_queueEntryId_idx_5167a6d8",
+                  "prefix": "queueEvent_queueEntryId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
             },
             "rating": {
               "columns": {
@@ -3004,6 +3713,26 @@
                 "CANCELLED"
               ]
             },
+            "DelayReportStatus": {
+              "kind": "valueSet",
+              "values": [
+                "PENDING",
+                "VERIFIED",
+                "REJECTED",
+                "RESOLVED"
+              ]
+            },
+            "QueueEventType": {
+              "kind": "valueSet",
+              "values": [
+                "CHECKED_IN",
+                "CALLED",
+                "STARTED",
+                "COMPLETED",
+                "SKIPPED",
+                "CANCELLED"
+              ]
+            },
             "QueueStatus": {
               "kind": "valueSet",
               "values": [
@@ -3043,7 +3772,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "eaea6103e11c79c6a5581ed5ffd537e0bafc1a730ec5948ed8125b794086fa4f"
+    "storageHash": "6ddd4885ec325d06ac8c8cfd1102ddd99dbf74d6eedbbabbd64ecbe58c56d300"
   },
   "execution": {
     "executionHash": "08f37ffb7d87c7cc0ebb2145b417bcf6c48af09f21d84020dd957579be9c9cba",

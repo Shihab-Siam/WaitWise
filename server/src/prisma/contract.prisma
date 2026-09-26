@@ -6,7 +6,6 @@
 
 enum UserRole {
   @@type("pg/text@1")
-
   PATIENT
   STAFF
   ADMIN
@@ -14,7 +13,6 @@ enum UserRole {
 
 enum AppointmentStatus {
   @@type("pg/text@1")
-
   BOOKED
   CHECKED_IN
   WAITING
@@ -26,7 +24,6 @@ enum AppointmentStatus {
 
 enum QueueStatus {
   @@type("pg/text@1")
-
   WAITING
   CALLED
   IN_PROGRESS
@@ -37,7 +34,6 @@ enum QueueStatus {
 
 enum ConsultationStatus {
   @@type("pg/text@1")
-
   IN_PROGRESS
   COMPLETED
   CANCELLED
@@ -45,16 +41,32 @@ enum ConsultationStatus {
 
 enum VerificationType {
   @@type("pg/text@1")
-
   EMAIL
   PHONE
 }
 
 enum ReactionType {
   @@type("pg/text@1")
-
   LIKE
   DISLIKE
+}
+
+enum QueueEventType {
+  @@type("pg/text@1")
+  CHECKED_IN
+  CALLED
+  STARTED
+  COMPLETED
+  SKIPPED
+  CANCELLED
+}
+
+enum DelayReportStatus {
+  @@type("pg/text@1")
+  PENDING
+  VERIFIED
+  REJECTED
+  RESOLVED
 }
 
 // -------------------------
@@ -75,9 +87,13 @@ model User {
   updatedAt      temporal.updatedAt()
 
   appointments  Appointment[]
-  queueEntries  QueueEntry[]
   consultations Consultation[]
   verifications Verification[]
+  posts         Post[]
+  comments      Comment[]
+  reactions     Reaction[]
+  ratings       Rating[]
+  delayReports  DelayReport[]
 }
 
 model Verification {
@@ -92,6 +108,162 @@ model Verification {
 
   user User @relation(fields: [userId], references: [id])
 }
+
+// -------------------------
+// CLINIC
+// -------------------------
+
+model Clinic {
+  id        Int      @id @default(autoincrement())
+  name      String
+  address   String
+  phone     String?
+  latitude  Float?
+  longitude Float?
+  createdAt DateTime @default(now())
+  updatedAt temporal.updatedAt()
+
+  doctors      Doctor[]
+  appointments Appointment[]
+}
+
+// -------------------------
+// DOCTOR
+// -------------------------
+
+model Doctor {
+  id             Int      @id @default(autoincrement())
+  name           String
+  specialization String?
+  phone          String?
+  roomNumber     String?
+  clinicId       Int
+  createdAt      DateTime @default(now())
+  updatedAt      temporal.updatedAt()
+
+  clinic        Clinic         @relation(fields: [clinicId], references: [id])
+  appointments  Appointment[]
+  consultations Consultation[]
+}
+
+// -------------------------
+// APPOINTMENT
+// -------------------------
+
+model Appointment {
+  id              Int               @id @default(autoincrement())
+  patientId       Int
+  doctorId        Int
+  clinicId        Int
+  appointmentDate DateTime
+  tokenNumber     Int
+  status          AppointmentStatus @default(BOOKED)
+  createdAt       DateTime          @default(now())
+  updatedAt       temporal.updatedAt()
+
+  patient      User          @relation(fields: [patientId], references: [id])
+  doctor       Doctor        @relation(fields: [doctorId], references: [id])
+  clinic       Clinic        @relation(fields: [clinicId], references: [id])
+  queueEntry   QueueEntry?
+  consultation Consultation?
+  delayReports DelayReport[]
+
+  @@unique([doctorId, appointmentDate, tokenNumber])
+}
+
+// -------------------------
+// QUEUE ENTRY
+// -------------------------
+
+model QueueEntry {
+  id            Int         @id @default(autoincrement())
+  appointmentId Int         @unique
+  queueNumber   Int
+  status        QueueStatus @default(WAITING)
+  checkedInAt   DateTime?
+  calledAt      DateTime?
+  startedAt     DateTime?
+  completedAt   DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     temporal.updatedAt()
+
+  appointment Appointment   @relation(fields: [appointmentId], references: [id])
+  events      QueueEvent[]
+  predictions Prediction[]
+}
+
+// -------------------------
+// QUEUE EVENT
+// -------------------------
+
+model QueueEvent {
+  id           Int            @id @default(autoincrement())
+  queueEntryId Int
+  eventType    QueueEventType
+  timestamp    DateTime       @default(now())
+  metadata     String?
+
+  queueEntry QueueEntry @relation(fields: [queueEntryId], references: [id])
+}
+
+// -------------------------
+// PREDICTION
+// -------------------------
+
+model Prediction {
+  id                 Int      @id @default(autoincrement())
+  queueEntryId       Int
+  predictedMinutes   Int
+  actualMinutes      Int?
+  confidence         Float
+  userAccuracyRating Int?
+  predictedAt        DateTime @default(now())
+  actualAt           DateTime?
+
+  queueEntry QueueEntry @relation(fields: [queueEntryId], references: [id])
+}
+
+// -------------------------
+// DELAY REPORT
+// -------------------------
+
+model DelayReport {
+  id            Int               @id @default(autoincrement())
+  appointmentId Int
+  reportedById  Int
+  delayMinutes  Int
+  reason        String?
+  status        DelayReportStatus @default(PENDING)
+  createdAt     DateTime          @default(now())
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id])
+  reportedBy  User        @relation(fields: [reportedById], references: [id])
+}
+
+// -------------------------
+// CONSULTATION
+// -------------------------
+
+model Consultation {
+  id            Int                @id @default(autoincrement())
+  appointmentId Int                @unique
+  patientId     Int
+  doctorId      Int
+  status        ConsultationStatus @default(IN_PROGRESS)
+  startedAt     DateTime?
+  completedAt   DateTime?
+  notes         String?
+  createdAt     DateTime           @default(now())
+  updatedAt     temporal.updatedAt()
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id])
+  patient     User        @relation(fields: [patientId], references: [id])
+  doctor      Doctor      @relation(fields: [doctorId], references: [id])
+}
+
+// -------------------------
+// COMMUNITY
+// -------------------------
 
 model Post {
   id        Int      @id @default(autoincrement())
@@ -144,128 +316,4 @@ model Rating {
   post Post @relation(fields: [postId], references: [id])
 
   @@unique([userId, postId])
-}
-
-// -------------------------
-// CLINIC
-// -------------------------
-
-model Clinic {
-  id           Int       @id @default(autoincrement())
-  name         String
-  address      String
-  phone        String?
-  latitude     Float?
-  longitude    Float?
-
-  doctors      Doctor[]
-  appointments Appointment[]
-
-  createdAt    DateTime  @default(now())
-  updatedAt    temporal.updatedAt()
-}
-
-// -------------------------
-// DOCTOR
-// -------------------------
-
-model Doctor {
-  id              Int       @id @default(autoincrement())
-  name            String
-  specialization  String?
-  phone           String?
-  roomNumber      String?
-
-  clinicId        Int
-  clinic          Clinic    @relation(fields: [clinicId], references: [id])
-
-  appointments    Appointment[]
-  consultations   Consultation[]
-
-  createdAt       DateTime  @default(now())
-  updatedAt       temporal.updatedAt()
-}
-
-// -------------------------
-// APPOINTMENT
-// -------------------------
-
-model Appointment {
-  id              Int               @id @default(autoincrement())
-
-  patientId       Int
-  patient         User              @relation(fields: [patientId], references: [id])
-
-  doctorId        Int
-  doctor          Doctor            @relation(fields: [doctorId], references: [id])
-
-  clinicId        Int
-  clinic          Clinic            @relation(fields: [clinicId], references: [id])
-
-  appointmentDate DateTime
-  tokenNumber     Int
-
-  status          AppointmentStatus @default(BOOKED)
-
-  queueEntry      QueueEntry?
-  consultation    Consultation?
-
-  createdAt       DateTime          @default(now())
-  updatedAt       temporal.updatedAt()
-
-  @@unique([doctorId, appointmentDate, tokenNumber])
-}
-
-// -------------------------
-// QUEUE ENTRY
-// -------------------------
-
-model QueueEntry {
-  id             Int         @id @default(autoincrement())
-
-  appointmentId  Int         @unique
-  appointment    Appointment @relation(fields: [appointmentId], references: [id])
-
-  patientId      Int
-  patient        User        @relation(fields: [patientId], references: [id])
-
-  queueNumber    Int
-  status         QueueStatus @default(WAITING)
-
-  checkedInAt    DateTime?
-  calledAt       DateTime?
-  startedAt      DateTime?
-  completedAt    DateTime?
-
-  createdAt      DateTime    @default(now())
-  updatedAt      temporal.updatedAt()
-
-  @@unique([appointmentId, queueNumber])
-}
-
-// -------------------------
-// CONSULTATION
-// -------------------------
-
-model Consultation {
-  id             Int                  @id @default(autoincrement())
-
-  appointmentId  Int                  @unique
-  appointment    Appointment          @relation(fields: [appointmentId], references: [id])
-
-  patientId      Int
-  patient        User                 @relation(fields: [patientId], references: [id])
-
-  doctorId       Int
-  doctor         Doctor               @relation(fields: [doctorId], references: [id])
-
-  status         ConsultationStatus   @default(IN_PROGRESS)
-
-  startedAt      DateTime?
-  completedAt    DateTime?
-
-  notes          String?
-
-  createdAt      DateTime             @default(now())
-  updatedAt      temporal.updatedAt()
 }

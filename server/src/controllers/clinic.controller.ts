@@ -40,3 +40,15 @@ export async function allDoctors(_req: Request, res: Response, next: NextFunctio
     next(err);
   }
 }
+
+import * as mediaService from "../services/media.service.ts";
+
+export async function clinicMedia(req: Request, res: Response, next: NextFunction) {
+  try {
+    const clinicId = Number(req.params.id);
+    const items = await mediaService.listMediaForTarget("Clinic", clinicId);
+    res.json({ data: items });
+  } catch (err) {
+    next(err);
+  }
+}

@@ -5,6 +5,12 @@ import { db } from "../prisma/db.ts";
 
 async function seed() {
   console.log("Seeding clinics + doctors...");
+    // Idempotent: don't seed if data already exists
+  const existingClinics = await db.orm.public.Clinic.all();
+  if (existingClinics.length > 0) {
+    console.log(`⚠️  Database already has ${existingClinics.length} clinic(s). Skipping seed to avoid duplicates.`);
+    process.exit(0);
+  }
 
   const clinic1 = await db.orm.public.Clinic.create({
     name: "WaitWise Medical Center",
@@ -46,7 +52,26 @@ async function seed() {
     clinicId: clinic2.id,
   });
 
+  await db.orm.public.Media.create({
+    targetType: "Clinic",
+    targetId: clinic1.id,
+    url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    type: "VIDEO",
+  });
+
+  await db.orm.public.Media.create({
+    targetType: "Clinic",
+    targetId: clinic2.id,
+    url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+    type: "VIDEO",
+  });
+
   console.log("✅ Seeded 2 clinics and 3 doctors");
+  const existingClinics = await db.orm.public.Clinic.all();
+  if (existingClinics.length > 0) {
+    console.log("Clinics already exist, skipping seed");
+    process.exit(0);
+  }
   process.exit(0);
 }
 

@@ -7,5 +7,6 @@ const router = Router();
 router.get("/", requireAuth, clinicController.list);
 router.get("/:id", requireAuth, clinicController.detail);
 router.get("/:id/doctors", requireAuth, clinicController.doctors);
+router.get("/:id/media", requireAuth, clinicController.clinicMedia);
 
 export default router;

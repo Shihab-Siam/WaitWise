@@ -317,3 +317,12 @@ model Rating {
 
   @@unique([userId, postId])
 }
+
+model Media {
+  id         Int      @id @default(autoincrement())
+  targetId   Int
+  targetType String
+  url        String
+  type       String
+  createdAt  DateTime @default(now())
+}

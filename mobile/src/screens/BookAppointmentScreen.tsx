@@ -11,7 +11,13 @@ import {
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { api } from "../api/client";
 
-export default function BookAppointmentScreen({ onBack }: { onBack: () => void }) {
+export default function BookAppointmentScreen({
+  onBack,
+  onOpenClinic,
+}: {
+  onBack: () => void;
+  onOpenClinic: (clinicId: number) => void;
+}) {
   const [clinics, setClinics] = useState<any[]>([]);
   const [doctors, setDoctors] = useState<any[]>([]);
   const [selectedClinic, setSelectedClinic] = useState<any>(null);
@@ -85,18 +91,23 @@ export default function BookAppointmentScreen({ onBack }: { onBack: () => void }
             <Text style={{ fontSize: 16, fontWeight: "700", marginBottom: 8 }}>1. Choose a clinic</Text>
             {clinics.map((c) => (
               <Pressable
-                key={c.id}
-                onPress={() => pickClinic(c)}
-                style={{
-                  backgroundColor: selectedClinic?.id === c.id ? "#DBEAFE" : "white",
-                  borderWidth: selectedClinic?.id === c.id ? 2 : 1,
-                  borderColor: selectedClinic?.id === c.id ? "#2563EB" : "#E5E7EB",
-                  padding: 14, borderRadius: 10, marginBottom: 8,
-                }}
-              >
-                <Text style={{ fontWeight: "600" }}>{c.name}</Text>
-                <Text style={{ color: "#6B7280", fontSize: 12 }}>{c.address}</Text>
-              </Pressable>
+	        key={c.id}
+	        onPress={() => pickClinic(c)}
+	        style={{
+	          backgroundColor: selectedClinic?.id === c.id ? "#DBEAFE" : "white",
+	          borderWidth: selectedClinic?.id === c.id ? 2 : 1,
+	          borderColor: selectedClinic?.id === c.id ? "#2563EB" : "#E5E7EB",
+	          padding: 14, borderRadius: 10, marginBottom: 8,
+	        }}
+	      >
+	       <Text style={{ fontWeight: "600" }}>{c.name}</Text>
+	       <Text style={{ color: "#6B7280", fontSize: 12 }}>{c.address}</Text>
+	       <Pressable onPress={() => onOpenClinic(c.id)} style={{ marginTop: 6 }}>
+	         <Text style={{ color: "#2563EB", fontSize: 12, fontWeight: "600" }}>
+	           View clinic details →
+	         </Text>
+	       </Pressable>
+	     </Pressable>
             ))}
 
             {selectedClinic && (

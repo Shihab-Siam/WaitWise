@@ -3,24 +3,26 @@
   "type": "module",
   "version": "0.1.0",
   "description": "WaitWise backend API",
-  "main": "dist/server.js",
+  "main": "src/server.ts",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "listen-queue": "tsx src/scripts/listen-queue.ts",
-    "build": "tsc",
-    "start": "node dist/server.js",
+    "build": "echo 'no build needed — running via tsx'",
+    "start": "tsx src/server.ts",
     "test": "echo \"No tests yet\" && exit 0",
     "contract:emit": "prisma contract emit",
     "db:init": "prisma db init",
-    "db:status": "prisma migration status",
-    "postinstall": "prisma skills sync || exit 0"
+    "db:status": "prisma migration status"
   },
   "keywords": [
     "waitwise",
     "queue",
     "healthcare"
   ],
-  "author": "Your Name",
+  "author": "Shihab Siam",
   "license": "ISC",
   "dependencies": {
     "@prisma/orm-postgres": "8.0.0-rc.10",
@@ -32,6 +34,7 @@
     "socket.io": "^4.8.3",
     "socket.io-client": "^4.8.3",
     "temporal-polyfill": "^1.0.5",
+    "tsx": "^4.20.6",
     "zod": "^4.1.13"
   },
   "devDependencies": {
@@ -42,7 +45,6 @@
     "@types/jsonwebtoken": "^9.0.7",
     "@types/node": "^26.1.2",
     "prisma": "8.0.0-rc.10",
-    "tsx": "^4.20.6",
     "typescript": "^5.9.3"
   }
 }

@@ -1,14 +1,14 @@
 import 'temporal-polyfill/full/global';
-
 import "dotenv/config";
 import { db } from "../prisma/db.ts";
 
 async function seed() {
   console.log("Seeding clinics + doctors...");
-    // Idempotent: don't seed if data already exists
+
+  // Idempotent: don't seed if data already exists
   const existingClinics = await db.orm.public.Clinic.all();
   if (existingClinics.length > 0) {
-    console.log(`⚠️  Database already has ${existingClinics.length} clinic(s). Skipping seed to avoid duplicates.`);
+    console.log(`⚠️  Database already has ${existingClinics.length} clinic(s). Skipping seed.`);
     process.exit(0);
   }
 
@@ -55,7 +55,7 @@ async function seed() {
   await db.orm.public.Media.create({
     targetType: "Clinic",
     targetId: clinic1.id,
-    url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    url: "https://www.youtube.com/watch?v=jQw4w9WgXcQ",
     type: "VIDEO",
   });
 
@@ -66,12 +66,7 @@ async function seed() {
     type: "VIDEO",
   });
 
-  console.log("✅ Seeded 2 clinics and 3 doctors");
-  const existingClinics = await db.orm.public.Clinic.all();
-  if (existingClinics.length > 0) {
-    console.log("Clinics already exist, skipping seed");
-    process.exit(0);
-  }
+  console.log("✅ Seeded 2 clinics, 3 doctors, 2 media");
   process.exit(0);
 }
 

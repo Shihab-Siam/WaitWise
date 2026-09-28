@@ -10,15 +10,14 @@ import appointmentRoutes from "./routes/appointment.routes.ts";
 import queueRoutes from "./routes/queue.routes.ts";
 import communityRoutes from "./routes/community.routes.ts";
 import predictionRoutes from "./routes/prediction.routes.ts";
-
+import searchRoutes from "./routes/search.routes.ts";
+import staffRoutes from "./routes/staff.routes.ts";
 import { errorHandler } from "./middleware/error.middleware.ts";
 import { initSocket } from "./socket/index.ts";
-
 
 dotenv.config();
 
 const app = express();
-
 app.use(cors());
 app.use(express.json());
 
@@ -47,6 +46,8 @@ app.use("/api/appointments", appointmentRoutes);
 app.use("/api/queue", queueRoutes);
 app.use("/api/community", communityRoutes);
 app.use("/api/predictions", predictionRoutes);
+app.use("/api/search", searchRoutes);
+app.use("/api/staff", staffRoutes);
 
 app.use(errorHandler);
 

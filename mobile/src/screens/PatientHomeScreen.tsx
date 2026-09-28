@@ -1,0 +1,255 @@
+import { useCallback, useEffect, useState } from "react";
+import { View, Text, Pressable, ScrollView, ActivityIndicator, RefreshControl } from "react-native";
+import { MotiView } from "moti";
+import { api } from "../api/client";
+import { getUser, StoredUser } from "../store/auth";
+
+type Appointment = {
+  id: number;
+  tokenNumber: number;
+  appointmentDate: string;
+  status: string;
+  liveStatus: string;
+  delaySeconds: number | null;
+  position: number | null;
+  totalForDay: number | null;
+  doctor: {
+    id: number;
+    name: string;
+    specialization: string | null;
+    roomNumber: string | null;
+    serviceCharge: number;
+    experienceYears: number | null;
+    education: string | null;
+  } | null;
+  clinic: { id: number; name: string; address: string } | null;
+};
+
+function formatDelay(seconds: number | null): string {
+  if (seconds === null) return "—";
+  if (seconds <= 0) return "Now";
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m ${s}s`;
+  return `${s}s`;
+}
+
+function statusColor(status: string): { bg: string; fg: string; label: string } {
+  switch (status) {
+    case "COMPLETED": return { bg: "#DCFCE7", fg: "#166534", label: "✅ Completed" };
+    case "SERVING":   return { bg: "#DBEAFE", fg: "#1E40AF", label: "🩺 Serving" };
+    case "WAITING":   return { bg: "#FEF3C7", fg: "#92400E", label: "⏳ Waiting" };
+    case "CHECKED_IN":return { bg: "#FEF3C7", fg: "#92400E", label: "✅ Checked in" };
+    case "BOOKED":    return { bg: "#F3F4F6", fg: "#374151", label: "📅 Booked" };
+    case "CANCELLED": return { bg: "#FEE2E2", fg: "#991B1B", label: "❌ Cancelled" };
+    default:          return { bg: "#F3F4F6", fg: "#374151", label: status };
+  }
+}
+
+export default function PatientHomeScreen({
+  onLogout,
+  onBook,
+  onOpenCommunity,
+  onOpenAppointment,
+}: {
+  onLogout: () => void;
+  onBook: () => void;
+  onOpenCommunity: () => void;
+  onOpenAppointment: (id: number) => void;
+}) {
+  const [user, setUser] = useState<StoredUser | null>(null);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const { data } = await api.get("/api/appointments/my?page=1&limit=20");
+      const active = (data.data || []).filter((a: Appointment) =>
+        ["BOOKED", "CHECKED_IN", "WAITING", "SERVING"].includes(a.liveStatus)
+      );
+      setAppointments(active);
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      setUser(await getUser());
+      await load();
+      setLoading(false);
+    })();
+  }, [load]);
+
+  // Live refresh every 5 seconds
+  useEffect(() => {
+    const t = setInterval(load, 5000);
+    return () => clearInterval(t);
+  }, [load]);
+
+  async function refresh() {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }
+
+  async function cancelAppointment(id: number) {
+    try {
+      await api.post(`/api/appointments/${id}/cancel`);
+      await load();
+    } catch (err: any) {
+      alert(err?.response?.data?.error || "Cancel failed");
+    }
+  }
+
+  return (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: "#F9FAFB" }}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
+    >
+      <View style={{ padding: 24, backgroundColor: "#2563EB" }}>
+        <Text style={{ color: "white", fontSize: 24, fontWeight: "700" }}>
+          Hi, {user?.name}
+        </Text>
+        <Text style={{ color: "#DBEAFE", marginTop: 4 }}>Your live appointments</Text>
+      </View>
+
+      <View style={{ padding: 16 }}>
+        <Pressable
+          onPress={onBook}
+          style={{
+            backgroundColor: "#16A34A",
+            padding: 18,
+            borderRadius: 12,
+            alignItems: "center",
+            marginBottom: 20,
+          }}
+        >
+          <Text style={{ color: "white", fontWeight: "700", fontSize: 16 }}>
+            📅 Book New Appointment
+          </Text>
+        </Pressable>
+
+        {loading ? (
+          <ActivityIndicator />
+        ) : appointments.length === 0 ? (
+          <View style={{ backgroundColor: "white", padding: 24, borderRadius: 12, alignItems: "center" }}>
+            <Text style={{ fontSize: 32 }}>💤</Text>
+            <Text style={{ color: "#6B7280", marginTop: 8, textAlign: "center" }}>
+              No active appointments
+            </Text>
+          </View>
+        ) : (
+          appointments.map((a) => {
+            const st = statusColor(a.liveStatus);
+            const cancellable = ["BOOKED", "CHECKED_IN"].includes(a.liveStatus);
+            return (
+              <MotiView
+                key={a.id}
+                from={{ opacity: 0, translateY: 10 }}
+                animate={{ opacity: 1, translateY: 0 }}
+                style={{
+                  backgroundColor: "white",
+                  padding: 16,
+                  borderRadius: 12,
+                  marginBottom: 12,
+                  borderLeftWidth: 4,
+                  borderLeftColor: st.fg,
+                }}
+              >
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                  <Text style={{ fontSize: 13, color: "#6B7280", fontWeight: "600" }}>
+                    {a.clinic?.name}
+                  </Text>
+                  <View style={{ backgroundColor: st.bg, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>
+                    <Text style={{ color: st.fg, fontSize: 11, fontWeight: "600" }}>{st.label}</Text>
+                  </View>
+                </View>
+
+                <Text style={{ fontSize: 17, fontWeight: "700", marginTop: 6 }}>
+                  {a.doctor?.name}
+                </Text>
+                <Text style={{ color: "#2563EB", fontSize: 12, marginBottom: 8 }}>
+                  {a.doctor?.specialization} · Room {a.doctor?.roomNumber} · ৳{a.doctor?.serviceCharge}
+                </Text>
+
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 8 }}>
+                  <View>
+                    <Text style={{ fontSize: 12, color: "#6B7280" }}>Token</Text>
+                    <Text style={{ fontSize: 28, fontWeight: "700", color: "#2563EB" }}>
+                      #{a.tokenNumber}
+                    </Text>
+                  </View>
+                  <View style={{ alignItems: "flex-end" }}>
+                    <Text style={{ fontSize: 12, color: "#6B7280" }}>
+                      {a.delaySeconds === 0 && a.liveStatus === "SERVING" ? "Your turn" : "Delay"}
+                    </Text>
+                    <Text style={{ fontSize: 24, fontWeight: "700", color: st.fg }}>
+                      {formatDelay(a.delaySeconds)}
+                    </Text>
+                    {a.position && a.totalForDay && (
+                      <Text style={{ fontSize: 11, color: "#9CA3AF", marginTop: 2 }}>
+                        Position {a.position} of {a.totalForDay}
+                      </Text>
+                    )}
+                  </View>
+                </View>
+
+                <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
+                  <Pressable
+                    onPress={() => onOpenAppointment(a.id)}
+                    style={{
+                      flex: 1,
+                      backgroundColor: "#EFF6FF",
+                      padding: 10,
+                      borderRadius: 8,
+                      alignItems: "center",
+                    }}
+                  >
+                    <Text style={{ color: "#2563EB", fontWeight: "600", fontSize: 13 }}>
+                      View details
+                    </Text>
+                  </Pressable>
+                  {cancellable && (
+                    <Pressable
+                      onPress={() => cancelAppointment(a.id)}
+                      style={{
+                        paddingHorizontal: 14,
+                        paddingVertical: 10,
+                        borderRadius: 8,
+                        borderWidth: 1,
+                        borderColor: "#FCA5A5",
+                      }}
+                    >
+                      <Text style={{ color: "#DC2626", fontWeight: "600", fontSize: 13 }}>Cancel</Text>
+                    </Pressable>
+                  )}
+                </View>
+              </MotiView>
+            );
+          })
+        )}
+
+        <Pressable
+          onPress={onOpenCommunity}
+          style={{
+            backgroundColor: "white",
+            borderWidth: 1,
+            borderColor: "#E5E7EB",
+            padding: 14,
+            borderRadius: 10,
+            alignItems: "center",
+            marginTop: 12,
+          }}
+        >
+          <Text style={{ fontWeight: "600", color: "#374151" }}>💬 Open Community</Text>
+        </Pressable>
+
+        <Pressable onPress={onLogout} style={{ marginTop: 32, padding: 12, alignItems: "center" }}>
+          <Text style={{ color: "#DC2626", fontWeight: "600" }}>Sign out</Text>
+        </Pressable>
+      </View>
+    </ScrollView>
+  );
+}

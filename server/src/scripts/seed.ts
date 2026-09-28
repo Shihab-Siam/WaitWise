@@ -5,7 +5,6 @@ import { db } from "../prisma/db.ts";
 async function seed() {
   console.log("Seeding clinics + doctors...");
 
-  // Idempotent: don't seed if data already exists
   const existingClinics = await db.orm.public.Clinic.all();
   if (existingClinics.length > 0) {
     console.log(`⚠️  Database already has ${existingClinics.length} clinic(s). Skipping seed.`);
@@ -28,44 +27,44 @@ async function seed() {
     longitude: 90.3760,
   });
 
-await db.orm.public.Doctor.create({
-  name: "Dr. Ayesha Rahman",
-  specialization: "General Medicine",
-  phone: "+8801700000011",
-  roomNumber: "301",
-  clinicId: clinic1.id,
-  experienceYears: 12,
-  education: "MBBS, FCPS (Medicine), Dhaka Medical College",
-  serviceCharge: 500,
-  visitStartMinute: 540,
-  visitEndMinute: 660,
-});
+  await db.orm.public.Doctor.create({
+    name: "Dr. Ayesha Rahman",
+    specialization: "General Medicine",
+    phone: "+8801700000011",
+    roomNumber: "301",
+    clinicId: clinic1.id,
+    experienceYears: 12,
+    education: "MBBS, FCPS (Medicine), Dhaka Medical College",
+    serviceCharge: 500,
+    visitStartMinute: 540,
+    visitEndMinute: 660,
+  });
 
-await db.orm.public.Doctor.create({
-  name: "Dr. Kamal Hossain",
-  specialization: "Cardiology",
-  phone: "+8801700000012",
-  roomNumber: "405",
-  clinicId: clinic1.id,
-  experienceYears: 18,
-  education: "MBBS, MD (Cardiology), BSMMU",
-  serviceCharge: 800,
-  visitStartMinute: 660,
-  visitEndMinute: 840,
-});
+  await db.orm.public.Doctor.create({
+    name: "Dr. Kamal Hossain",
+    specialization: "Cardiology",
+    phone: "+8801700000012",
+    roomNumber: "405",
+    clinicId: clinic1.id,
+    experienceYears: 18,
+    education: "MBBS, MD (Cardiology), BSMMU",
+    serviceCharge: 800,
+    visitStartMinute: 660,
+    visitEndMinute: 840,
+  });
 
-await db.orm.public.Doctor.create({
-  name: "Dr. Nusrat Jahan",
-  specialization: "Dermatology",
-  phone: "+8801700000013",
-  roomNumber: "204",
-  clinicId: clinic2.id,
-  experienceYears: 8,
-  education: "MBBS, DDV (Dermatology), Apollo Hospitals",
-  serviceCharge: 600,
-  visitStartMinute: 750,
-  visitEndMinute: 900,
-});
+  await db.orm.public.Doctor.create({
+    name: "Dr. Nusrat Jahan",
+    specialization: "Dermatology",
+    phone: "+8801700000013",
+    roomNumber: "204",
+    clinicId: clinic2.id,
+    experienceYears: 8,
+    education: "MBBS, DDV (Dermatology), Apollo Hospitals",
+    serviceCharge: 600,
+    visitStartMinute: 750,
+    visitEndMinute: 900,
+  });
 
   await db.orm.public.Media.create({
     targetType: "Clinic",

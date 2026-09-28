@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'3d483116f9e76cbe68d092baa614c5843a8ed93f22cb49560f10c54b6e9be6ad'>;
+  StorageHashBase<'3865ef339cc38ebbc3d0c12373aea5d7b1858abad7710a44cbd56c3290b6d2af'>;
 export type ExecutionHash =
   ExecutionHashBase<'08f37ffb7d87c7cc0ebb2145b417bcf6c48af09f21d84020dd957579be9c9cba'>;
 export type ProfileHash =
@@ -300,6 +300,11 @@ export type FieldOutputTypes = {
       readonly phone: CodecTypes['pg/text@1']['output'] | null;
       readonly roomNumber: CodecTypes['pg/text@1']['output'] | null;
       readonly clinicId: CodecTypes['pg/int4@1']['output'];
+      readonly experienceYears: CodecTypes['pg/int4@1']['output'] | null;
+      readonly education: CodecTypes['pg/text@1']['output'] | null;
+      readonly serviceCharge: CodecTypes['pg/int4@1']['output'];
+      readonly visitStartMinute: CodecTypes['pg/int4@1']['output'];
+      readonly visitEndMinute: CodecTypes['pg/int4@1']['output'];
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     };
@@ -449,6 +454,11 @@ export type FieldInputTypes = {
       readonly phone: CodecTypes['pg/text@1']['input'] | null;
       readonly roomNumber: CodecTypes['pg/text@1']['input'] | null;
       readonly clinicId: CodecTypes['pg/int4@1']['input'];
+      readonly experienceYears: CodecTypes['pg/int4@1']['input'] | null;
+      readonly education: CodecTypes['pg/text@1']['input'] | null;
+      readonly serviceCharge: CodecTypes['pg/int4@1']['input'];
+      readonly visitStartMinute: CodecTypes['pg/int4@1']['input'];
+      readonly visitEndMinute: CodecTypes['pg/int4@1']['input'];
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
     };
@@ -594,12 +604,17 @@ export type StorageColumnTypes = {
     readonly doctor: {
       readonly clinicId: CodecTypes['pg/int4@1']['output'];
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly education: CodecTypes['pg/text@1']['output'] | null;
+      readonly experienceYears: CodecTypes['pg/int4@1']['output'] | null;
       readonly id: CodecTypes['pg/int4@1']['output'];
       readonly name: CodecTypes['pg/text@1']['output'];
       readonly phone: CodecTypes['pg/text@1']['output'] | null;
       readonly roomNumber: CodecTypes['pg/text@1']['output'] | null;
+      readonly serviceCharge: CodecTypes['pg/int4@1']['output'];
       readonly specialization: CodecTypes['pg/text@1']['output'] | null;
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly visitEndMinute: CodecTypes['pg/int4@1']['output'];
+      readonly visitStartMinute: CodecTypes['pg/int4@1']['output'];
     };
     readonly media: {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
@@ -743,12 +758,17 @@ export type StorageColumnInputTypes = {
     readonly doctor: {
       readonly clinicId: CodecTypes['pg/int4@1']['input'];
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly education: CodecTypes['pg/text@1']['input'] | null;
+      readonly experienceYears: CodecTypes['pg/int4@1']['input'] | null;
       readonly id: CodecTypes['pg/int4@1']['input'];
       readonly name: CodecTypes['pg/text@1']['input'];
       readonly phone: CodecTypes['pg/text@1']['input'] | null;
       readonly roomNumber: CodecTypes['pg/text@1']['input'] | null;
+      readonly serviceCharge: CodecTypes['pg/int4@1']['input'];
       readonly specialization: CodecTypes['pg/text@1']['input'] | null;
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly visitEndMinute: CodecTypes['pg/int4@1']['input'];
+      readonly visitStartMinute: CodecTypes['pg/int4@1']['input'];
     };
     readonly media: {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
@@ -1350,6 +1370,43 @@ type ContractBase = Omit<
                   readonly nativeType: 'int4';
                   readonly codecId: 'pg/int4@1';
                   readonly nullable: false;
+                };
+                readonly experienceYears: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                };
+                readonly education: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly serviceCharge: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                };
+                readonly visitStartMinute: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 540>;
+                  };
+                };
+                readonly visitEndMinute: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 1020>;
+                  };
                 };
                 readonly createdAt: {
                   readonly nativeType: 'timestamptz';
@@ -2635,6 +2692,26 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly experienceYears: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly education: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly serviceCharge: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly visitStartMinute: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly visitEndMinute: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
               readonly createdAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -2695,6 +2772,11 @@ type ContractBase = Omit<
                 readonly phone: { readonly column: 'phone' };
                 readonly roomNumber: { readonly column: 'roomNumber' };
                 readonly clinicId: { readonly column: 'clinicId' };
+                readonly experienceYears: { readonly column: 'experienceYears' };
+                readonly education: { readonly column: 'education' };
+                readonly serviceCharge: { readonly column: 'serviceCharge' };
+                readonly visitStartMinute: { readonly column: 'visitStartMinute' };
+                readonly visitEndMinute: { readonly column: 'visitEndMinute' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
               };

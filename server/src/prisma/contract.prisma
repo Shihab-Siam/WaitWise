@@ -138,6 +138,11 @@ model Doctor {
   phone          String?
   roomNumber     String?
   clinicId       Int
+  experienceYears  Int?
+  education        String?
+  serviceCharge    Int       @default(0)
+  visitStartMinute Int       @default(540)
+  visitEndMinute   Int       @default(1020)
   createdAt      DateTime @default(now())
   updatedAt      temporal.updatedAt()
 

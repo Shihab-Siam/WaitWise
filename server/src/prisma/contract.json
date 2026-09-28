@@ -989,6 +989,20 @@
                   "kind": "scalar"
                 }
               },
+              "education": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "experienceYears": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
               "id": {
                 "nullable": false,
                 "type": {
@@ -1017,6 +1031,13 @@
                   "kind": "scalar"
                 }
               },
+              "serviceCharge": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
               "specialization": {
                 "nullable": true,
                 "type": {
@@ -1028,6 +1049,20 @@
                 "nullable": false,
                 "type": {
                   "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "visitEndMinute": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "visitStartMinute": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
                   "kind": "scalar"
                 }
               }
@@ -1088,6 +1123,12 @@
                 "createdAt": {
                   "column": "createdAt"
                 },
+                "education": {
+                  "column": "education"
+                },
+                "experienceYears": {
+                  "column": "experienceYears"
+                },
                 "id": {
                   "column": "id"
                 },
@@ -1100,11 +1141,20 @@
                 "roomNumber": {
                   "column": "roomNumber"
                 },
+                "serviceCharge": {
+                  "column": "serviceCharge"
+                },
                 "specialization": {
                   "column": "specialization"
                 },
                 "updatedAt": {
                   "column": "updatedAt"
+                },
+                "visitEndMinute": {
+                  "column": "visitEndMinute"
+                },
+                "visitStartMinute": {
+                  "column": "visitStartMinute"
                 }
               },
               "namespaceId": "public",
@@ -2883,6 +2933,16 @@
                   "nativeType": "timestamptz",
                   "nullable": false
                 },
+                "education": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "experienceYears": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": true
+                },
                 "id": {
                   "codecId": "pg/int4@1",
                   "default": {
@@ -2907,6 +2967,15 @@
                   "nativeType": "text",
                   "nullable": true
                 },
+                "serviceCharge": {
+                  "codecId": "pg/int4@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nativeType": "int4",
+                  "nullable": false
+                },
                 "specialization": {
                   "codecId": "pg/text@1",
                   "nativeType": "text",
@@ -2915,6 +2984,24 @@
                 "updatedAt": {
                   "codecId": "pg/timestamptz-temporal@1",
                   "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "visitEndMinute": {
+                  "codecId": "pg/int4@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": 1020
+                  },
+                  "nativeType": "int4",
+                  "nullable": false
+                },
+                "visitStartMinute": {
+                  "codecId": "pg/int4@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": 540
+                  },
+                  "nativeType": "int4",
                   "nullable": false
                 }
               },
@@ -3897,7 +3984,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "3d483116f9e76cbe68d092baa614c5843a8ed93f22cb49560f10c54b6e9be6ad"
+    "storageHash": "3865ef339cc38ebbc3d0c12373aea5d7b1858abad7710a44cbd56c3290b6d2af"
   },
   "execution": {
     "executionHash": "08f37ffb7d87c7cc0ebb2145b417bcf6c48af09f21d84020dd957579be9c9cba",

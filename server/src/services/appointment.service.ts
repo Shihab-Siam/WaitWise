@@ -71,3 +71,97 @@ export async function getAppointmentById(id: number) {
   }
   return appointment;
 }
+
+import { computeLiveStatus } from "./live-status.service.ts";
+
+export async function listMyAppointmentsWithLive(patientId: number, page = 1, limit = 20) {
+  const skip = (page - 1) * limit;
+
+  const all = await db.orm.public.Appointment
+    .where({ patientId })
+    .orderBy((a) => a.appointmentDate.desc())
+    .all();
+
+  const total = all.length;
+  const paged = all.slice(skip, skip + limit);
+
+  const users = await db.orm.public.User.all();
+  const userMap = new Map(users.map((u) => [u.id, u]));
+
+  const clinics = await db.orm.public.Clinic.all();
+  const clinicMap = new Map(clinics.map((c) => [c.id, c]));
+
+  const doctors = await db.orm.public.Doctor.all();
+  const doctorMap = new Map(doctors.map((d) => [d.id, d]));
+
+  // Group today's appointments by doctor for status computation
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const todayMs = today.getTime();
+
+  const allToday = await db.orm.public.Appointment.all();
+  const todayAppointments = allToday.filter((a) => {
+    const ms = (a.appointmentDate as any).epochMilliseconds;
+    const d = new Date(ms);
+    d.setHours(0, 0, 0, 0);
+    return d.getTime() === todayMs;
+  });
+
+  const enriched = paged.map((a) => {
+    const doctor = doctorMap.get(a.doctorId);
+    const clinic = clinicMap.get(a.clinicId);
+    const patient = userMap.get(a.patientId);
+
+    // Compute live status only if appointment is today and not cancelled/completed
+    let live: any = null;
+    if (doctor && a.status !== "CANCELLED") {
+      const ms = (a.appointmentDate as any).epochMilliseconds;
+      const d = new Date(ms);
+      d.setHours(0, 0, 0, 0);
+      if (d.getTime() === todayMs) {
+        live = computeLiveStatus(
+          a.id,
+          a.doctorId,
+          doctor.visitStartMinute ?? 540,
+          todayAppointments
+        );
+      }
+    }
+
+    return {
+      id: a.id,
+      tokenNumber: a.tokenNumber,
+      appointmentDate: a.appointmentDate,
+      status: a.status,
+      liveStatus: live?.liveStatus ?? a.status,
+      delaySeconds: live?.delaySeconds ?? null,
+      position: live?.position ?? null,
+      totalForDay: live?.totalForDay ?? null,
+      myTurnMs: live?.myTurnMs ?? null,
+      doctorStartsAtMs: live?.doctorStartsAtMs ?? null,
+      doctor: doctor
+        ? {
+            id: doctor.id,
+            name: doctor.name,
+            specialization: doctor.specialization,
+            roomNumber: doctor.roomNumber,
+            serviceCharge: doctor.serviceCharge,
+            experienceYears: doctor.experienceYears,
+            education: doctor.education,
+            visitStartMinute: doctor.visitStartMinute,
+            visitEndMinute: doctor.visitEndMinute,
+          }
+        : null,
+      clinic: clinic ? { id: clinic.id, name: clinic.name, address: clinic.address } : null,
+      patientName: patient?.name ?? null,
+    };
+  });
+
+  return {
+    data: enriched,
+    page,
+    limit,
+    total,
+    totalPages: Math.ceil(total / limit),
+  };
+}

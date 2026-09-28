@@ -6,41 +6,103 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import LoginScreen from "./src/screens/LoginScreen";
-import HomeScreen from "./src/screens/HomeScreen";
+import PatientHomeScreen from "./src/screens/PatientHomeScreen";
+import StaffHomeScreen from "./src/screens/StaffHomeScreen";
+import ClinicSearchScreen from "./src/screens/ClinicSearchScreen";
+import BookingScreen from "./src/screens/BookingScreen";
+import AppointmentConfirmScreen from "./src/screens/AppointmentConfirmScreen";
 import CommunityScreen from "./src/screens/CommunityScreen";
 import PostDetailScreen from "./src/screens/PostDetailScreen";
-import BookAppointmentScreen from "./src/screens/BookAppointmentScreen";
 import ClinicDetailsScreen from "./src/screens/ClinicDetailsScreen";
-import { getToken } from "./src/store/auth";
+import { getToken, getUser, clearToken } from "./src/store/auth";
 
 const Stack = createNativeStackNavigator();
 
 export default function App() {
   const [ready, setReady] = useState(false);
-  const [loggedIn, setLoggedIn] = useState(false);
+  const [role, setRole] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
       const token = await getToken();
-      setLoggedIn(!!token);
+      const user = await getUser();
+      if (token && user) setRole(user.role);
       setReady(true);
     })();
   }, []);
 
+  async function logout() {
+    await clearToken();
+    setRole(null);
+  }
+
   if (!ready) return null;
+
+  const isStaff = role === "STAFF" || role === "ADMIN";
 
   return (
     <SafeAreaProvider>
       <NavigationContainer>
         <Stack.Navigator screenOptions={{ headerShown: false }}>
-          {loggedIn ? (
+          {!role ? (
+            <Stack.Screen name="Login">
+              {() => <LoginScreen onLogin={(r: string) => setRole(r)} />}
+            </Stack.Screen>
+          ) : isStaff ? (
+            <Stack.Screen name="StaffHome">
+              {() => <StaffHomeScreen onLogout={logout} />}
+            </Stack.Screen>
+          ) : (
             <>
               <Stack.Screen name="Home">
                 {({ navigation }) => (
-                  <HomeScreen
-                    onLogout={() => setLoggedIn(false)}
+                  <PatientHomeScreen
+                    onLogout={logout}
+                    onBook={() => navigation.navigate("ClinicSearch" as never)}
                     onOpenCommunity={() => navigation.navigate("Community" as never)}
-                    onOpenBooking={() => navigation.navigate("BookAppointment" as never)}
+                    onOpenAppointment={(id: number) =>
+                      navigation.navigate("AppointmentConfirm" as never, { appointmentId: id } as never)
+                    }
+                  />
+                )}
+              </Stack.Screen>
+
+              <Stack.Screen name="ClinicSearch">
+                {({ navigation }) => (
+                  <ClinicSearchScreen
+                    onBack={() => navigation.goBack()}
+                    onSelectClinic={(clinicId: number) =>
+                      navigation.navigate("Booking" as never, { clinicId } as never)
+                    }
+                    onSelectDoctor={(doctorId: number) =>
+                      navigation.navigate("Booking" as never, { doctorId } as never)
+                    }
+                    onViewClinic={(clinicId: number) =>
+                      navigation.navigate("ClinicDetails" as never, { clinicId } as never)
+                    }
+                  />
+                )}
+              </Stack.Screen>
+
+              <Stack.Screen name="Booking">
+                {({ navigation, route }) => (
+                  <BookingScreen
+                    clinicId={(route.params as any)?.clinicId}
+                    doctorId={(route.params as any)?.doctorId}
+                    onBack={() => navigation.goBack()}
+                    onBooked={(appointmentId: number) =>
+                      navigation.replace("AppointmentConfirm" as never, { appointmentId } as never)
+                    }
+                  />
+                )}
+              </Stack.Screen>
+
+              <Stack.Screen name="AppointmentConfirm">
+                {({ navigation, route }) => (
+                  <AppointmentConfirmScreen
+                    appointmentId={(route.params as any).appointmentId}
+                    onViewQueue={() => navigation.navigate("Home" as never)}
+                    onDone={() => navigation.navigate("Home" as never)}
                   />
                 )}
               </Stack.Screen>
@@ -48,7 +110,7 @@ export default function App() {
               <Stack.Screen name="Community">
                 {({ navigation }) => (
                   <CommunityScreen
-                    onOpenPost={(id) =>
+                    onOpenPost={(id: number) =>
                       navigation.navigate("PostDetail" as never, { postId: id } as never)
                     }
                   />
@@ -64,27 +126,12 @@ export default function App() {
                 )}
               </Stack.Screen>
 
-              <Stack.Screen name="BookAppointment">
-                {({ navigation }) => (
-                  <BookAppointmentScreen
-                    onBack={() => navigation.goBack()}
-                    onOpenClinic={(clinicId) =>
-                      navigation.navigate("ClinicDetails" as never, { clinicId } as never)
-                    }
-                  />
-                )}
-              </Stack.Screen>
-
               <Stack.Screen name="ClinicDetails">
                 {({ route }) => (
                   <ClinicDetailsScreen clinicId={(route.params as any).clinicId} />
                 )}
               </Stack.Screen>
             </>
-          ) : (
-            <Stack.Screen name="Login">
-              {() => <LoginScreen onLogin={() => setLoggedIn(true)} />}
-            </Stack.Screen>
           )}
         </Stack.Navigator>
       </NavigationContainer>

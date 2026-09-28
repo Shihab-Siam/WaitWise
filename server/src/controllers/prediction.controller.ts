@@ -23,3 +23,17 @@ export async function getPrediction(
     next(err);
   }
 }
+
+export async function getPredictionForAppointment(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  try {
+    const id = Number(req.params.id);
+    const result = await predictionService.predictForAppointment(id);
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+}

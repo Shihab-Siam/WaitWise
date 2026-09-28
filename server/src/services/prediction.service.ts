@@ -198,3 +198,67 @@ export async function predictForDoctor(doctorId: number, dateKey: string) {
     lastUpdated: Temporal.Now.instant().toString(),
   };
 }
+
+export async function predictForAppointment(appointmentId: number) {
+  const appointment = await db.orm.public.Appointment
+    .where({ id: appointmentId })
+    .first();
+
+  if (!appointment) {
+    throw Object.assign(new Error("Appointment not found"), { status: 404 });
+  }
+
+  const allForDoctor = await db.orm.public.Appointment
+    .where({ doctorId: appointment.doctorId })
+    .all();
+
+  const apptMs = (appointment.appointmentDate as any).epochMilliseconds;
+  const apptDate = new Date(apptMs).toISOString().slice(0, 10);
+
+  const sameDay = allForDoctor.filter((a) => {
+    const ms = (a.appointmentDate as any).epochMilliseconds;
+    return new Date(ms).toISOString().slice(0, 10) === apptDate;
+  });
+
+  const ahead = sameDay.filter((a) => {
+    const ms = (a.appointmentDate as any).epochMilliseconds;
+    return ms < apptMs && !["CANCELLED", "NO_SHOW"].includes(a.status);
+  });
+
+  const historical = await historicalServiceMinutes(appointment.doctorId);
+  const avgMinutes = historical ? historical.avg : 12;
+  const sampleCount = historical ? historical.sampleCount : 0;
+
+  const peopleAhead = ahead.length;
+  const predictedMinutes = Math.round(peopleAhead * avgMinutes);
+
+  let confidence = 0.2;
+  if (historical) {
+    const sampleFactor = Math.min(1, historical.sampleCount / 20);
+    const varianceFactor = Math.max(0.3, 1 - historical.stdDev / 20);
+    confidence = Math.min(0.95, 0.4 + 0.55 * sampleFactor * varianceFactor);
+  }
+
+  const spread = Math.round(
+    (1 - confidence) * avgMinutes * Math.max(1, peopleAhead + 1)
+  );
+  const predictedMinLow = Math.max(0, predictedMinutes - spread);
+  const predictedMaxHigh = predictedMinutes + spread;
+
+  return {
+    appointmentId,
+    doctorId: appointment.doctorId,
+    date: apptDate,
+    position: peopleAhead + 1,
+    totalForDay: sameDay.length,
+    prediction: {
+      peopleAhead,
+      avgServiceMinutes: Math.round(avgMinutes * 10) / 10,
+      currentDelayMinutes: 0,
+      predictedMinutes,
+      predictedRangeMinutes: [predictedMinLow, predictedMaxHigh],
+      confidence: Math.round(confidence * 100) / 100,
+      basedOnSamples: sampleCount,
+    },
+  };
+}

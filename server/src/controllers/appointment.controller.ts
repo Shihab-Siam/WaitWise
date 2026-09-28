@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import { z } from "zod";
 import * as appointmentService from "../services/appointment.service.ts";
+import { db } from "../prisma/db.ts";
 import { computeLiveStatus } from "../services/live-status.service.ts";
 
 const bookSchema = z.object({
@@ -20,7 +21,7 @@ export async function book(req: Request, res: Response, next: NextFunction) {
   }
 }
 
-export async function myAppointments(req: Request, res: Response, next: NextFunction) {
+export async function myAppointmentsLive(req: Request, res: Response, next: NextFunction) {
   try {
     const user = (req as any).user;
     const page = Number(req.query.page) || 1;
@@ -32,27 +33,42 @@ export async function myAppointments(req: Request, res: Response, next: NextFunc
   }
 }
 
+// Keep old name for backwards compatibility
+export const myAppointments = myAppointmentsLive;
+
+export async function detail(req: Request, res: Response, next: NextFunction) {
+  try {
+    const id = Number(req.params.id);
+    const appointment = await appointmentService.getAppointmentById(id);
+    res.json({ appointment });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function cancel(req: Request, res: Response, next: NextFunction) {
   try {
     const user = (req as any).user;
     const id = Number(req.params.id);
 
-    const { db } = await import("../prisma/db.ts");
     const appointment = await db.orm.public.Appointment.where({ id }).first();
 
     if (!appointment) {
-      return res.status(404).json({ error: "Appointment not found" });
+      res.status(404).json({ error: "Appointment not found" });
+      return;
     }
     if (appointment.patientId !== user.sub) {
-      return res.status(403).json({ error: "Not your appointment" });
+      res.status(403).json({ error: "Not your appointment" });
+      return;
     }
     if (["CANCELLED", "COMPLETED"].includes(appointment.status)) {
-      return res.status(400).json({ error: "Cannot cancel this appointment" });
+      res.status(400).json({ error: "Cannot cancel this appointment" });
+      return;
     }
 
-    // Check if already serving
     const doctors = await db.orm.public.Doctor.all();
     const doctor = doctors.find((d) => d.id === appointment.doctorId);
+
     if (doctor) {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
@@ -73,24 +89,15 @@ export async function cancel(req: Request, res: Response, next: NextFunction) {
         todayAppts
       );
 
- if (status.liveStatus === "SERVING" || status.liveStatus === "COMPLETED") {
-        return res.status(400).json({ error: "Cannot cancel — service already started" });
+      if (status.liveStatus === "SERVING" || status.liveStatus === "COMPLETED") {
+        res.status(400).json({ error: "Cannot cancel — service already started" });
+        return;
       }
     }
 
     await db.orm.public.Appointment.where({ id }).update({ status: "CANCELLED" });
 
     res.json({ success: true });
-  } catch (err) {
-    next(err);
-  }
-}
-
-export async function detail(req: Request, res: Response, next: NextFunction) {
-  try {
-    const id = Number(req.params.id);
-    const appointment = await appointmentService.getAppointmentById(id);
-    res.json({ appointment });
   } catch (err) {
     next(err);
   }

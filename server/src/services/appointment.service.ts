@@ -1,4 +1,5 @@
 import { db } from "../prisma/db.ts";
+import { computeLiveStatus } from "./live-status.service.ts";
 
 type BookInput = {
   doctorId: number;
@@ -71,8 +72,6 @@ export async function getAppointmentById(id: number) {
   }
   return appointment;
 }
-
-import { computeLiveStatus } from "./live-status.service.ts";
 
 export async function listMyAppointmentsWithLive(patientId: number, page = 1, limit = 20) {
   const skip = (page - 1) * limit;

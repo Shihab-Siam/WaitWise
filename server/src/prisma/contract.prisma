@@ -114,14 +114,20 @@ model Verification {
 // -------------------------
 
 model Clinic {
-  id        Int      @id @default(autoincrement())
-  name      String
-  address   String
-  phone     String?
-  latitude  Float?
-  longitude Float?
-  createdAt DateTime @default(now())
-  updatedAt temporal.updatedAt()
+  id           Int      @id @default(autoincrement())
+  name         String
+  address      String
+  phone        String?
+  latitude     Float?
+  longitude    Float?
+  category     String?
+  area         String?
+  generalHours String?
+  notes        String?
+  rating       Float?
+  ratingCount  Int?
+  createdAt    DateTime @default(now())
+  updatedAt    temporal.updatedAt()
 
   doctors      Doctor[]
   appointments Appointment[]
@@ -132,19 +138,23 @@ model Clinic {
 // -------------------------
 
 model Doctor {
-  id             Int      @id @default(autoincrement())
-  name           String
-  specialization String?
-  phone          String?
-  roomNumber     String?
-  clinicId       Int
+  id               Int       @id @default(autoincrement())
+  name             String
+  specialization   String?
+  phone            String?
+  roomNumber       String?
+  clinicId         Int
   experienceYears  Int?
   education        String?
+  designation      String?
+  visitingDays     String?
+  offDay           String?
   serviceCharge    Int       @default(0)
+  feeNote          String?
   visitStartMinute Int       @default(540)
   visitEndMinute   Int       @default(1020)
-  createdAt      DateTime @default(now())
-  updatedAt      temporal.updatedAt()
+  createdAt        DateTime  @default(now())
+  updatedAt        temporal.updatedAt()
 
   clinic        Clinic         @relation(fields: [clinicId], references: [id])
   appointments  Appointment[]

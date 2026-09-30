@@ -3,84 +3,336 @@ import "dotenv/config";
 import { db } from "../prisma/db.ts";
 
 async function seed() {
-  console.log("Seeding clinics + doctors...");
+  console.log("Seeding Chittagong clinics + 15 doctors from Excel...");
 
-  const existingClinics = await db.orm.public.Clinic.all();
-  if (existingClinics.length > 0) {
-    console.log(`⚠️  Database already has ${existingClinics.length} clinic(s). Skipping seed.`);
+  const existing = await db.orm.public.Clinic.all();
+  if (existing.length > 0) {
+    console.log(`⚠️  Already has ${existing.length} clinic(s). Skipping.`);
     process.exit(0);
   }
 
-  const clinic1 = await db.orm.public.Clinic.create({
-    name: "WaitWise Medical Center",
-    address: "12 Gulshan Avenue, Dhaka",
-    phone: "+8801700000001",
-    latitude: 23.7806,
-    longitude: 90.4155,
-  });
+  // ── 3 Real Clinics (Chittagong) ──
+  const popular = await db.orm.public.Clinic.create({
+  name: "Popular Diagnostic Centre Ltd. (Chattogram Branch)",
+  address: "20/B K. B. Fazlul Kader Road, Panchlaish, Chattogram",
+  phone: "+8809666787810",
+  latitude: 22.36091,
+  longitude: 91.83177,
+  category: "Diagnostic Center",
+  area: "Panchlaish",
+  generalHours: "07:00 AM - 11:00 PM",
+  notes: "Diagnostic & consultation services",
+  rating: 3.6,
+  ratingCount: 248,
+});
 
-  const clinic2 = await db.orm.public.Clinic.create({
-    name: "Popular Diagnostic Dhanmondi",
-    address: "House 16, Road 2, Dhanmondi, Dhaka",
-    phone: "+8801700000002",
-    latitude: 23.7465,
-    longitude: 90.3760,
+const ibnsina = await db.orm.public.Clinic.create({
+  name: "Ibn Sina Diagnostic & Consultation Center, Chattogram",
+  address: "H#12/A, Road#02, Katalganj R/A, Panchlaish, Chattogram",
+  phone: "+8809610009622",
+  latitude: 22.36329,
+  longitude: 91.83577,
+  category: "Diagnostic & Consultation",
+  area: "Panchlaish",
+  generalHours: "07:00 AM - 11:00 PM",
+  notes: "Diagnostic, lab & consultation services",
+  rating: 4.2,
+  ratingCount: 223,
+});
+
+const cscr = await db.orm.public.Clinic.create({
+  name: "CSCR Hospital & Diagnostic, Chattogram",
+  address: "1675/A, O.R. Nizam Road, Chattogram",
+  phone: "+8801887656565",
+  latitude: 22.35893,
+  longitude: 91.8235,
+  category: "Hospital & Diagnostic",
+  area: "O.R. Nizam Road",
+  generalHours: "24 hours / hospital service",
+  notes: "Hospital, diagnostic & consultation services",
+  rating: 3.4,
+  ratingCount: 472,
+});
+
+  // ── POPULAR DIAGNOSTIC — 5 doctors ──
+  await db.orm.public.Doctor.create({
+    name: "Prof. Dr. S. M. Ali Haider",
+    specialization: "Gastroenterology",
+    phone: "+8809666787810",
+    roomNumber: "504",
+    clinicId: popular.id,
+    experienceYears: 22,
+    education: "MBBS, FCPS (Medicine), MD (Gastroenterology), FRCP (Glasgow), MACG (USA)",
+    designation: "Professor, Gastroenterology; Chattogram Medical College & Hospital",
+    visitingDays: "Sat-Thu",
+    offDay: "Friday",
+    serviceCharge: 1200,
+    feeNote: "First consultation; follow-up/report fees may differ",
+    visitStartMinute: 1080,
+    visitEndMinute: 1320,
   });
 
   await db.orm.public.Doctor.create({
-    name: "Dr. Ayesha Rahman",
-    specialization: "General Medicine",
-    phone: "+8801700000011",
-    roomNumber: "301",
-    clinicId: clinic1.id,
-    experienceYears: 12,
-    education: "MBBS, FCPS (Medicine), Dhaka Medical College",
-    serviceCharge: 500,
+    name: "Prof. Dr. Kanak Kanti Barua",
+    specialization: "Neurosurgery",
+    phone: "+8809666787810",
+    roomNumber: "N/A",
+    clinicId: popular.id,
+    experienceYears: 25,
+    education: "MBBS, FCPS (Surgery), MS (Neurosurgery), PhD, FICS",
+    designation: "Professor & Head, Neurosurgery; BSMMU Hospital",
+    visitingDays: "Friday",
+    offDay: "Sat-Thu",
+    serviceCharge: 1500,
+    feeNote: "Confirm at appointment",
     visitStartMinute: 540,
-    visitEndMinute: 660,
+    visitEndMinute: 780,
   });
 
   await db.orm.public.Doctor.create({
-    name: "Dr. Kamal Hossain",
-    specialization: "Cardiology",
-    phone: "+8801700000012",
-    roomNumber: "405",
-    clinicId: clinic1.id,
-    experienceYears: 18,
-    education: "MBBS, MD (Cardiology), BSMMU",
+    name: "Prof. Dr. Md. Saiful Hoque",
+    specialization: "General / Laparoscopic / Colorectal Surgery",
+    phone: "+8809666787810",
+    roomNumber: "N/A",
+    clinicId: popular.id,
+    experienceYears: 20,
+    education: "MBBS, FCPS (Surgery), FMAS (India), FRCS (Glasgow, UK)",
+    designation: "Professor & Head, Surgery; Chattogram Medical College & Hospital",
+    visitingDays: "Sat-Thu",
+    offDay: "Friday",
+    serviceCharge: 1000,
+    feeNote: "Confirm at appointment",
+    visitStartMinute: 1140,
+    visitEndMinute: 1290,
+  });
+
+  await db.orm.public.Doctor.create({
+    name: "Dr. Pankaj Kumar Chowdhury",
+    specialization: "ENT",
+    phone: "+8809666787810",
+    roomNumber: "N/A",
+    clinicId: popular.id,
+    experienceYears: 12,
+    education: "FCPS (ENT), DLO",
+    designation: "Assistant Professor, ENT; Chattogram Medical College & Hospital",
+    visitingDays: "Sun-Thu & Sat",
+    offDay: "Friday",
     serviceCharge: 800,
-    visitStartMinute: 660,
-    visitEndMinute: 840,
+    feeNote: "Confirm at appointment",
+    visitStartMinute: 1140,
+    visitEndMinute: 1260,
   });
 
   await db.orm.public.Doctor.create({
-    name: "Dr. Nusrat Jahan",
-    specialization: "Dermatology",
-    phone: "+8801700000013",
-    roomNumber: "204",
-    clinicId: clinic2.id,
-    experienceYears: 8,
-    education: "MBBS, DDV (Dermatology), Apollo Hospitals",
-    serviceCharge: 600,
-    visitStartMinute: 750,
-    visitEndMinute: 900,
+    name: "Prof. Dr. Anupam Barua",
+    specialization: "Medicine & Hematology",
+    phone: "+8809666787810",
+    roomNumber: "N/A",
+    clinicId: popular.id,
+    experienceYears: 18,
+    education: "MBBS, FCPS (Hematology), MD (Internal Medicine)",
+    designation: "Professor; Chattogram Medical College & Hospital",
+    visitingDays: "Sun-Wed & Sat",
+    offDay: "Thu-Fri",
+    serviceCharge: 1000,
+    feeNote: "Confirm at appointment",
+    visitStartMinute: 1140,
+    visitEndMinute: 1230,
   });
 
+  // ── IBN SINA — 5 doctors ──
+  await db.orm.public.Doctor.create({
+    name: "Dr. S. M. Muizzul Akbar Chowdhury",
+    specialization: "Cardiology & Medicine",
+    phone: "+8809610009622",
+    roomNumber: "407",
+    clinicId: ibnsina.id,
+    experienceYears: 15,
+    education: "MBBS, MD (Cardiology)",
+    designation: "Associate Professor; Chattagram Maa-O-Shishu Hospital Medical College",
+    visitingDays: "Sun, Tue & Thu",
+    offDay: "Mon, Wed & Fri",
+    serviceCharge: 1000,
+    feeNote: "Confirm with Ibn Sina",
+    visitStartMinute: 990,
+    visitEndMinute: 1260,
+  });
+
+  await db.orm.public.Doctor.create({
+    name: "Dr. Md. Mozaherul Islam",
+    specialization: "Orthopedic Surgery",
+    phone: "+8809610009622",
+    roomNumber: "809",
+    clinicId: ibnsina.id,
+    experienceYears: 14,
+    education: "MBBS, BCS (Health), AO (Basic), MS (Orthosurgery)",
+    designation: "Associate Professor; Chattogram Medical College & Hospital",
+    visitingDays: "5:00 PM-8:00 PM",
+    offDay: "Tue, Thu & Fri",
+    serviceCharge: 1000,
+    feeNote: "Confirm with Ibn Sina",
+    visitStartMinute: 1020,
+    visitEndMinute: 1200,
+  });
+
+  await db.orm.public.Doctor.create({
+    name: "Dr. Dev Protim Barua",
+    specialization: "Dermatology",
+    phone: "+8809610009622",
+    roomNumber: "703",
+    clinicId: ibnsina.id,
+    experienceYears: 10,
+    education: "MBBS, BCS (Health), MD (Dermatology)",
+    designation: "Consultant; Chattogram Medical College Hospital",
+    visitingDays: "Not fully captured",
+    offDay: "Friday",
+    serviceCharge: 800,
+    feeNote: "Confirm with Ibn Sina",
+    visitStartMinute: 1020,
+    visitEndMinute: 1200,
+  });
+
+  await db.orm.public.Doctor.create({
+    name: "Dr. Syeda Shirin Akter",
+    specialization: "Gynecology & Obstetrics / Infertility",
+    phone: "+8809610009622",
+    roomNumber: "509",
+    clinicId: ibnsina.id,
+    experienceYears: 12,
+    education: "MBBS, BCS (Health), DGO (Obs & Gynae)",
+    designation: "Consultant, Infertility Dept; Chattogram Medical College & Hospital",
+    visitingDays: "Sun, Tue & Thu",
+    offDay: "Sat, Mon, Wed & Fri",
+    serviceCharge: 900,
+    feeNote: "Confirm with Ibn Sina",
+    visitStartMinute: 1020,
+    visitEndMinute: 1200,
+  });
+
+  await db.orm.public.Doctor.create({
+    name: "Dr. Marina Arjumand",
+    specialization: "Nephrology / Kidney & Medicine",
+    phone: "+8809610009622",
+    roomNumber: "602",
+    clinicId: ibnsina.id,
+    experienceYears: 11,
+    education: "MBBS (Gold Medalist), BCS (Health), MCPS (Medicine), MD (Nephrology)",
+    designation: "Consultant; Chattogram Medical College Hospital",
+    visitingDays: "5:00 PM-7:00 PM",
+    offDay: "Sun, Tue, Thu & Fri",
+    serviceCharge: 1000,
+    feeNote: "Confirm with Ibn Sina",
+    visitStartMinute: 1020,
+    visitEndMinute: 1140,
+  });
+
+  // ── CSCR — 5 doctors ──
+  await db.orm.public.Doctor.create({
+    name: "Prof. Dr. Md. Hasanuzzaman",
+    specialization: "Neurology",
+    phone: "+8801887656565",
+    roomNumber: "N/A",
+    clinicId: cscr.id,
+    experienceYears: 20,
+    education: "MBBS, FCPS (Medicine), MD (Neurology)",
+    designation: "Professor & Head, Neurology; Chattogram Medical College & Hospital",
+    visitingDays: "Sat-Wed",
+    offDay: "Thu & Fri",
+    serviceCharge: 1200,
+    feeNote: "Confirm with CSCR",
+    visitStartMinute: 1080,
+    visitEndMinute: 1320,
+  });
+
+  await db.orm.public.Doctor.create({
+    name: "Dr. Shamim Boksha",
+    specialization: "Gastroenterology / Hepatology",
+    phone: "+8801887656565",
+    roomNumber: "506",
+    clinicId: cscr.id,
+    experienceYears: 14,
+    education: "MBBS, FCPS (Medicine), MD (Gastroenterology)",
+    designation: "Consultant, Gastroenterology; National Hospital, Chittagong",
+    visitingDays: "Tue & Wed",
+    offDay: "Other days at CSCR not listed",
+    serviceCharge: 1000,
+    feeNote: "Confirm with CSCR",
+    visitStartMinute: 840,
+    visitEndMinute: 1200,
+  });
+
+  await db.orm.public.Doctor.create({
+    name: "Prof. Dr. Mohammad Ibrahim Chowdhury",
+    specialization: "Cardiology",
+    phone: "+8801887656565",
+    roomNumber: "N/A",
+    clinicId: cscr.id,
+    experienceYears: 19,
+    education: "MBBS, FCPS (Medicine), D-CARD, MD (Cardiology)",
+    designation: "Associate Professor, Cardiology; Chattogram Medical College & Hospital",
+    visitingDays: "Sat-Wed",
+    offDay: "Thu & Fri",
+    serviceCharge: 1200,
+    feeNote: "Confirm with CSCR",
+    visitStartMinute: 1080,
+    visitEndMinute: 1320,
+  });
+
+  await db.orm.public.Doctor.create({
+    name: "Prof. Dr. Sahena Akhtar",
+    specialization: "Gynecology & Obstetrics",
+    phone: "+8801887656565",
+    roomNumber: "N/A",
+    clinicId: cscr.id,
+    experienceYears: 24,
+    education: "MBBS (Chittagong Medical College), DGO, FCPS (OBGYN)",
+    designation: "Professor / Principal; Chattogram Medical College & Hospital",
+    visitingDays: "Sat-Thu",
+    offDay: "Friday",
+    serviceCharge: 1200,
+    feeNote: "Confirm with CSCR",
+    visitStartMinute: 1080,
+    visitEndMinute: 1320,
+  });
+
+  await db.orm.public.Doctor.create({
+    name: "Dr. S. M. Tareq Uddin Ahmed",
+    specialization: "ENT",
+    phone: "+8801887656565",
+    roomNumber: "418",
+    clinicId: cscr.id,
+    experienceYears: 11,
+    education: "MBBS, FCPS (ENT)",
+    designation: "Assistant Professor, ENT; Chattogram Medical College & Hospital",
+    visitingDays: "Sun-Thu & Sat",
+    offDay: "Friday",
+    serviceCharge: 900,
+    feeNote: "Confirm with CSCR",
+    visitStartMinute: 1080,
+    visitEndMinute: 1320,
+  });
+
+  // ── Media (video per clinic) ──
   await db.orm.public.Media.create({
     targetType: "Clinic",
-    targetId: clinic1.id,
+    targetId: popular.id,
     url: "https://www.youtube.com/watch?v=jQw4w9WgXcQ",
     type: "VIDEO",
   });
-
   await db.orm.public.Media.create({
     targetType: "Clinic",
-    targetId: clinic2.id,
+    targetId: ibnsina.id,
     url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
     type: "VIDEO",
   });
+  await db.orm.public.Media.create({
+    targetType: "Clinic",
+    targetId: cscr.id,
+    url: "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+    type: "VIDEO",
+  });
 
-  console.log("✅ Seeded 2 clinics, 3 doctors, 2 media");
+  console.log("✅ Seeded 3 clinics, 15 doctors with full details, 3 media");
   process.exit(0);
 }
 

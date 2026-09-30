@@ -455,10 +455,31 @@
                   "kind": "scalar"
                 }
               },
+              "area": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "category": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
                   "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "generalHours": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               },
@@ -490,10 +511,31 @@
                   "kind": "scalar"
                 }
               },
+              "notes": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "phone": {
                 "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "rating": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/float8@1",
+                  "kind": "scalar"
+                }
+              },
+              "ratingCount": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
                   "kind": "scalar"
                 }
               },
@@ -542,8 +584,17 @@
                 "address": {
                   "column": "address"
                 },
+                "area": {
+                  "column": "area"
+                },
+                "category": {
+                  "column": "category"
+                },
                 "createdAt": {
                   "column": "createdAt"
+                },
+                "generalHours": {
+                  "column": "generalHours"
                 },
                 "id": {
                   "column": "id"
@@ -557,8 +608,17 @@
                 "name": {
                   "column": "name"
                 },
+                "notes": {
+                  "column": "notes"
+                },
                 "phone": {
                   "column": "phone"
+                },
+                "rating": {
+                  "column": "rating"
+                },
+                "ratingCount": {
+                  "column": "ratingCount"
                 },
                 "updatedAt": {
                   "column": "updatedAt"
@@ -989,6 +1049,13 @@
                   "kind": "scalar"
                 }
               },
+              "designation": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "education": {
                 "nullable": true,
                 "type": {
@@ -1003,6 +1070,13 @@
                   "kind": "scalar"
                 }
               },
+              "feeNote": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "id": {
                 "nullable": false,
                 "type": {
@@ -1012,6 +1086,13 @@
               },
               "name": {
                 "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "offDay": {
+                "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
@@ -1063,6 +1144,13 @@
                 "nullable": false,
                 "type": {
                   "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "visitingDays": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               }
@@ -1123,17 +1211,26 @@
                 "createdAt": {
                   "column": "createdAt"
                 },
+                "designation": {
+                  "column": "designation"
+                },
                 "education": {
                   "column": "education"
                 },
                 "experienceYears": {
                   "column": "experienceYears"
                 },
+                "feeNote": {
+                  "column": "feeNote"
+                },
                 "id": {
                   "column": "id"
                 },
                 "name": {
                   "column": "name"
+                },
+                "offDay": {
+                  "column": "offDay"
                 },
                 "phone": {
                   "column": "phone"
@@ -1155,6 +1252,9 @@
                 },
                 "visitStartMinute": {
                   "column": "visitStartMinute"
+                },
+                "visitingDays": {
+                  "column": "visitingDays"
                 }
               },
               "namespaceId": "public",
@@ -2483,6 +2583,16 @@
                   "nativeType": "text",
                   "nullable": false
                 },
+                "area": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "category": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
                 "createdAt": {
                   "codecId": "pg/timestamptz-temporal@1",
                   "default": {
@@ -2491,6 +2601,11 @@
                   },
                   "nativeType": "timestamptz",
                   "nullable": false
+                },
+                "generalHours": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
                 },
                 "id": {
                   "codecId": "pg/int4@1",
@@ -2516,9 +2631,24 @@
                   "nativeType": "text",
                   "nullable": false
                 },
+                "notes": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
                 "phone": {
                   "codecId": "pg/text@1",
                   "nativeType": "text",
+                  "nullable": true
+                },
+                "rating": {
+                  "codecId": "pg/float8@1",
+                  "nativeType": "float8",
+                  "nullable": true
+                },
+                "ratingCount": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
                   "nullable": true
                 },
                 "updatedAt": {
@@ -2933,6 +3063,11 @@
                   "nativeType": "timestamptz",
                   "nullable": false
                 },
+                "designation": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
                 "education": {
                   "codecId": "pg/text@1",
                   "nativeType": "text",
@@ -2941,6 +3076,11 @@
                 "experienceYears": {
                   "codecId": "pg/int4@1",
                   "nativeType": "int4",
+                  "nullable": true
+                },
+                "feeNote": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
                   "nullable": true
                 },
                 "id": {
@@ -2956,6 +3096,11 @@
                   "codecId": "pg/text@1",
                   "nativeType": "text",
                   "nullable": false
+                },
+                "offDay": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
                 },
                 "phone": {
                   "codecId": "pg/text@1",
@@ -3003,6 +3148,11 @@
                   },
                   "nativeType": "int4",
                   "nullable": false
+                },
+                "visitingDays": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
                 }
               },
               "foreignKeys": [
@@ -3984,7 +4134,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "3865ef339cc38ebbc3d0c12373aea5d7b1858abad7710a44cbd56c3290b6d2af"
+    "storageHash": "777114573947c4d99561d5f535b98d7cc5ea04e20a9b6591bdd42a015f5c5bc0"
   },
   "execution": {
     "executionHash": "08f37ffb7d87c7cc0ebb2145b417bcf6c48af09f21d84020dd957579be9c9cba",

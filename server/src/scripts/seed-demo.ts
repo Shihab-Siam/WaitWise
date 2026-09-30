@@ -5,20 +5,17 @@ import { db } from "../prisma/db.ts";
 async function seedDemo() {
   console.log("Creating demo appointments for today...");
 
-  const demoUser = await db.orm.public.User
-    .where({ email: "demo@waitwise.dev" })
-    .first();
+  const users = await db.orm.public.User.all();
+  const patients = users.filter((u) => u.role === "PATIENT");
 
-  if (!demoUser) {
-    console.error("demo@waitwise.dev not found");
+  if (patients.length < 5) {
+    console.error("Need at least 5 patient users. Run seed-users.ts first.");
     process.exit(1);
   }
 
-  const clinics = await db.orm.public.Clinic.all();
   const doctors = await db.orm.public.Doctor.all();
-
-  if (clinics.length < 2 || doctors.length < 3) {
-    console.error("Run seed.ts first");
+  if (doctors.length < 15) {
+    console.error("Need 15 doctors. Run seed.ts first.");
     process.exit(1);
   }
 
@@ -26,12 +23,9 @@ async function seedDemo() {
   today.setHours(0, 0, 0, 0);
   const todayMs = today.getTime();
 
-  // Delete today's existing demo appointments
-  const existing = await db.orm.public.Appointment
-    .where({ patientId: demoUser.id })
-    .all();
-
-  const todays = existing.filter((a) => {
+  // Delete today's appointments
+  const allAppts = await db.orm.public.Appointment.all();
+  const todays = allAppts.filter((a) => {
     const ms = (a.appointmentDate as any).epochMilliseconds;
     const d = new Date(ms);
     d.setHours(0, 0, 0, 0);
@@ -43,26 +37,24 @@ async function seedDemo() {
   }
   console.log(`Deleted ${todays.length} old demo appointments`);
 
-  // Create new ones
-  const configs = [
-    { doctor: doctors[0], startMinute: 540, count: 15 },
-    { doctor: doctors[1], startMinute: 660, count: 15 },
-    { doctor: doctors[2], startMinute: 750, count: 15 },
-  ];
+  // For each doctor: create 5 appointments, one per patient, round-robin
+  const PATIENTS_PER_DOCTOR = 5;
 
-  for (const cfg of configs) {
-    for (let i = 0; i < cfg.count; i++) {
-      const apptMs = todayMs + (cfg.startMinute + i) * 60 * 1000;
+  for (const doctor of doctors) {
+    for (let i = 0; i < PATIENTS_PER_DOCTOR; i++) {
+      const patient = patients[i % patients.length];
+      const apptMs = todayMs + (doctor.visitStartMinute + i * 60) * 60 * 1000;
+
       await db.orm.public.Appointment.create({
-        patientId: demoUser.id,
-        doctorId: cfg.doctor.id,
-        clinicId: cfg.doctor.clinicId,
+        patientId: patient.id,
+        doctorId: doctor.id,
+        clinicId: doctor.clinicId,
         appointmentDate: Temporal.Instant.fromEpochMilliseconds(apptMs),
         tokenNumber: i + 1,
         status: "BOOKED",
       });
     }
-    console.log(`  → ${cfg.count} appointments for ${cfg.doctor.name}`);
+    console.log(`  → 5 appointments for ${doctor.name}`);
   }
 
   console.log("✅ Demo data ready");

@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import { z } from "zod";
 import * as queueService from "../services/queue.service.ts";
+import * as doctorQueueService from "../services/doctor-queue.service.ts";
 
 const checkInSchema = z.object({
   appointmentId: z.number().int().positive(),
@@ -45,6 +46,24 @@ export async function advance(req: Request, res: Response, next: NextFunction) {
       user.sub
     );
     res.json(snapshot);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function doctorQueue(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  try {
+    const user = (req as any).user;
+    const doctorId = Number(req.params.doctorId);
+    const data = await doctorQueueService.getDoctorQueueForPatient(
+      doctorId,
+      user.sub
+    );
+    res.json(data);
   } catch (err) {
     next(err);
   }

@@ -6,6 +6,7 @@ const router = Router();
 
 router.post("/check-in", requireAuth, queueController.checkIn);
 router.get("/status", requireAuth, queueController.status);
+router.get("/doctor/:doctorId/today", requireAuth, queueController.doctorQueue);
 router.post(
   "/advance",
   requireAuth,

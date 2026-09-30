@@ -11,6 +11,7 @@ import StaffHomeScreen from "./src/screens/StaffHomeScreen";
 import ClinicSearchScreen from "./src/screens/ClinicSearchScreen";
 import BookingScreen from "./src/screens/BookingScreen";
 import AppointmentConfirmScreen from "./src/screens/AppointmentConfirmScreen";
+import DoctorQueueScreen from "./src/screens/DoctorQueueScreen";
 import CommunityScreen from "./src/screens/CommunityScreen";
 import PostDetailScreen from "./src/screens/PostDetailScreen";
 import ClinicDetailsScreen from "./src/screens/ClinicDetailsScreen";
@@ -101,8 +102,19 @@ export default function App() {
                 {({ navigation, route }) => (
                   <AppointmentConfirmScreen
                     appointmentId={(route.params as any).appointmentId}
-                    onViewQueue={() => navigation.navigate("Home" as never)}
+                    onViewQueue={(doctorId: number) =>
+                      navigation.navigate("DoctorQueue" as never, { doctorId } as never)
+                    }
                     onDone={() => navigation.navigate("Home" as never)}
+                  />
+                )}
+              </Stack.Screen>
+
+              <Stack.Screen name="DoctorQueue">
+                {({ navigation, route }) => (
+                  <DoctorQueueScreen
+                    doctorId={(route.params as any).doctorId}
+                    onBack={() => navigation.goBack()}
                   />
                 )}
               </Stack.Screen>

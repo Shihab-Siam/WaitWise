@@ -9,7 +9,7 @@ export default function AppointmentConfirmScreen({
   onDone,
 }: {
   appointmentId: number;
-  onViewQueue: () => void;
+  onViewQueue: (doctorId: number) => void;
   onDone: () => void;
 }) {
   const [appointment, setAppointment] = useState<any>(null);
@@ -165,7 +165,7 @@ export default function AppointmentConfirmScreen({
         )}
 
         <Pressable
-          onPress={onViewQueue}
+          onPress={() => appointment?.doctor && onViewQueue(appointment.doctor.id)}
           style={{
             backgroundColor: "#2563EB",
             padding: 16,

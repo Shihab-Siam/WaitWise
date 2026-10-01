@@ -94,6 +94,7 @@ model User {
   reactions     Reaction[]
   ratings       Rating[]
   delayReports  DelayReport[]
+  announcements Announcement[]
 }
 
 model Verification {
@@ -131,6 +132,7 @@ model Clinic {
 
   doctors      Doctor[]
   appointments Appointment[]
+  announcements Announcement[]
 }
 
 // -------------------------
@@ -341,3 +343,17 @@ model Media {
   type       String
   createdAt  DateTime @default(now())
 }
+
+model Announcement {
+  id          Int      @id @default(autoincrement())
+  clinicId    Int
+  authorId    Int
+  message     String
+  severity    String   @default("INFO")
+  activeUntil DateTime?
+  createdAt   DateTime @default(now())
+
+  clinic Clinic @relation(fields: [clinicId], references: [id])
+  author User   @relation(fields: [authorId], references: [id])
+}
+

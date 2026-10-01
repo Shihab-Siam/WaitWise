@@ -12,6 +12,7 @@ import communityRoutes from "./routes/community.routes.ts";
 import predictionRoutes from "./routes/prediction.routes.ts";
 import searchRoutes from "./routes/search.routes.ts";
 import staffRoutes from "./routes/staff.routes.ts";
+import announcementRoutes from "./routes/announcement.routes.ts";
 import { errorHandler } from "./middleware/error.middleware.ts";
 import { initSocket } from "./socket/index.ts";
 
@@ -48,7 +49,7 @@ app.use("/api/community", communityRoutes);
 app.use("/api/predictions", predictionRoutes);
 app.use("/api/search", searchRoutes);
 app.use("/api/staff", staffRoutes);
-
+app.use("/api/announcements", announcementRoutes);
 app.use(errorHandler);
 
 const PORT = Number(process.env.PORT) || 5000;

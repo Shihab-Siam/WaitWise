@@ -12,5 +12,11 @@ router.post("/queue/call-next", staffController.callNext);
 router.post("/queue/complete", staffController.completeOnly);
 router.post("/queue/skip", staffController.skip);
 router.post("/queue/start", staffController.start);
+router.post("/walk-in", staffController.addWalkIn);
+router.post("/pause", staffController.pauseDoctor);
+router.post("/resume", staffController.resumeDoctor);
+router.get("/pause-status", staffController.getPauseStatus);
+router.post("/report-delay", staffController.reportDelay);
+router.post("/call-specific", staffController.callSpecific);
 
 export default router;

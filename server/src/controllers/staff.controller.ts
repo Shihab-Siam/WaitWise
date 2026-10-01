@@ -1,3 +1,4 @@
+import { db } from "../prisma/db.ts";
 import type { Request, Response, NextFunction } from "express";
 import { z } from "zod";
 import * as staffService from "../services/staff.service.ts";
@@ -6,13 +7,37 @@ import * as staffQueueV2 from "../services/staff-queue-v2.service.ts";
 
 const querySchema = z.object({
   doctorId: z.coerce.number().int().positive(),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });
+
+const walkInSchema = z.object({
+  doctorId: z.number().int().positive(),
+  patientName: z.string().min(2),
+  patientPhone: z.string().optional(),
+});
+
+const delaySchema = z.object({
+  appointmentId: z.number().int().positive(),
+  delayMinutes: z.number().int().positive(),
+  reason: z.string().optional(),
+});
+
+const callSpecificSchema = z.object({
+  doctorId: z.number().int().positive(),
+  tokenNumber: z.number().int().positive(),
+});
+
+const pausedDoctors = new Set<number>();
+
+function todayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
 
 export async function getQueue(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = querySchema.parse(req.query);
-    const data = await staffService.getStaffQueue(parsed.doctorId, parsed.date);
+    const dateKey = parsed.date ?? todayKey();
+    const data = await staffService.getStaffQueue(parsed.doctorId, dateKey);
     res.json(data);
   } catch (err) {
     next(err);
@@ -22,9 +47,10 @@ export async function getQueue(req: Request, res: Response, next: NextFunction) 
 export async function callNext(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = querySchema.parse(req.query);
+    const dateKey = parsed.date ?? todayKey();
     const staffId = (req as any).user.sub;
-    await queueService.advanceQueue(parsed.doctorId, parsed.date, staffId);
-    const full = await staffService.getStaffQueue(parsed.doctorId, parsed.date);
+    await queueService.advanceQueue(parsed.doctorId, dateKey, staffId);
+    const full = await staffService.getStaffQueue(parsed.doctorId, dateKey);
     res.json(full);
   } catch (err) {
     next(err);
@@ -34,7 +60,8 @@ export async function callNext(req: Request, res: Response, next: NextFunction) 
 export async function completeOnly(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = querySchema.parse(req.query);
-    const result = await staffService.completeOnly(parsed.doctorId, parsed.date);
+    const dateKey = parsed.date ?? todayKey();
+    const result = await staffService.completeOnly(parsed.doctorId, dateKey);
     res.json(result);
   } catch (err) {
     next(err);
@@ -44,7 +71,8 @@ export async function completeOnly(req: Request, res: Response, next: NextFuncti
 export async function skip(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = querySchema.parse(req.query);
-    const result = await staffService.skipCurrent(parsed.doctorId, parsed.date);
+    const dateKey = parsed.date ?? todayKey();
+    const result = await staffService.skipCurrent(parsed.doctorId, dateKey);
     res.json(result);
   } catch (err) {
     next(err);
@@ -54,7 +82,8 @@ export async function skip(req: Request, res: Response, next: NextFunction) {
 export async function start(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = querySchema.parse(req.query);
-    const result = await staffService.startService(parsed.doctorId, parsed.date);
+    const dateKey = parsed.date ?? todayKey();
+    const result = await staffService.startService(parsed.doctorId, dateKey);
     res.json(result);
   } catch (err) {
     next(err);
@@ -70,6 +99,153 @@ export async function getQueueV2(req: Request, res: Response, next: NextFunction
     }
     const data = await staffQueueV2.getStaffQueueV2(doctorId);
     res.json(data);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function addWalkIn(req: Request, res: Response, next: NextFunction) {
+  try {
+    const parsed = walkInSchema.parse(req.body);
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const todayMs = today.getTime();
+
+    const all = await db.orm.public.Appointment
+      .where({ doctorId: parsed.doctorId })
+      .all();
+
+    const todays = all.filter((a) => {
+      const ms = (a.appointmentDate as any).epochMilliseconds;
+      const d = new Date(ms);
+      d.setHours(0, 0, 0, 0);
+      return d.getTime() === todayMs;
+    });
+
+    const nextToken = todays.length + 1;
+
+    const doctor = await db.orm.public.Doctor
+      .where({ id: parsed.doctorId })
+      .first();
+    if (!doctor) {
+      res.status(404).json({ error: "Doctor not found" });
+      return;
+    }
+
+    const patient = await db.orm.public.User.create({
+      email: `walkin_${Date.now()}@waitwise.local`,
+      username: `walkin_${Date.now()}`,
+      passwordHash: "walk-in-no-login",
+      name: parsed.patientName,
+      phone: parsed.patientPhone ?? null,
+      role: "PATIENT",
+    });
+
+    const apptMs = todayMs + (doctor.visitStartMinute ?? 540) * 60 * 1000;
+
+    const appointment = await db.orm.public.Appointment.create({
+      patientId: patient.id,
+      doctorId: parsed.doctorId,
+      clinicId: doctor.clinicId,
+      appointmentDate: Temporal.Instant.fromEpochMilliseconds(apptMs),
+      tokenNumber: nextToken,
+      status: "BOOKED",
+    });
+
+    res.status(201).json({
+      appointment: {
+        id: appointment.id,
+        tokenNumber: appointment.tokenNumber,
+        patientName: parsed.patientName,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function pauseDoctor(req: Request, res: Response, next: NextFunction) {
+  const doctorId = Number(req.body.doctorId);
+  if (!doctorId) {
+    res.status(400).json({ error: "doctorId required" });
+    return;
+  }
+  pausedDoctors.add(doctorId);
+  res.json({ paused: true, doctorId });
+}
+
+export async function resumeDoctor(req: Request, res: Response, next: NextFunction) {
+  const doctorId = Number(req.body.doctorId);
+  if (!doctorId) {
+    res.status(400).json({ error: "doctorId required" });
+    return;
+  }
+  pausedDoctors.delete(doctorId);
+  res.json({ paused: false, doctorId });
+}
+
+export async function getPauseStatus(req: Request, res: Response, next: NextFunction) {
+  const doctorId = Number(req.query.doctorId);
+  res.json({ doctorId, paused: pausedDoctors.has(doctorId) });
+}
+
+export async function reportDelay(req: Request, res: Response, next: NextFunction) {
+  try {
+    const user = (req as any).user;
+    const parsed = delaySchema.parse(req.body);
+
+    const report = await db.orm.public.DelayReport.create({
+      appointmentId: parsed.appointmentId,
+      reportedById: user.sub,
+      delayMinutes: parsed.delayMinutes,
+      reason: parsed.reason ?? null,
+      status: "VERIFIED",
+    });
+
+    res.status(201).json({ report });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function callSpecific(req: Request, res: Response, next: NextFunction) {
+  try {
+    const parsed = callSpecificSchema.parse(req.body);
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const todayMs = today.getTime();
+
+    const all = await db.orm.public.Appointment
+      .where({ doctorId: parsed.doctorId })
+      .all();
+
+    const allToday = all.filter((a) => {
+      const ms = (a.appointmentDate as any).epochMilliseconds;
+      const d = new Date(ms);
+      d.setHours(0, 0, 0, 0);
+      return d.getTime() === todayMs;
+    });
+
+    const target = allToday.find((a) => a.tokenNumber === parsed.tokenNumber);
+    if (!target) {
+      res.status(404).json({ error: "Token not found for today" });
+      return;
+    }
+
+    const current = allToday.find((a) => a.status === "IN_PROGRESS");
+    if (current) {
+      await db.orm.public.Appointment
+        .where({ id: current.id })
+        .update({ status: "COMPLETED" });
+    }
+
+    await db.orm.public.Appointment
+      .where({ id: target.id })
+      .update({ status: "IN_PROGRESS" });
+
+    res.json({ called: parsed.tokenNumber });
   } catch (err) {
     next(err);
   }

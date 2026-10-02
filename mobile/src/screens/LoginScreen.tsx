@@ -8,6 +8,10 @@ export default function LoginScreen({ onLogin }: { onLogin: (role: string) => vo
   const [loading, setLoading] = useState(false);
 
   async function handleLogin() {
+    if (!email.trim() || !password) {
+      Alert.alert("Missing info", "Enter email and password");
+      return;
+    }
     setLoading(true);
     try {
       const user = await login(email.trim(), password);
@@ -36,7 +40,15 @@ export default function LoginScreen({ onLogin }: { onLogin: (role: string) => vo
         onChangeText={setEmail}
         autoCapitalize="none"
         keyboardType="email-address"
-        style={{ borderWidth: 1, borderColor: "#D1D5DB", borderRadius: 8, padding: 12, marginBottom: 16 }}
+        placeholder="you@example.com"
+        placeholderTextColor="#9CA3AF"
+        style={{
+          borderWidth: 1,
+          borderColor: "#D1D5DB",
+          borderRadius: 8,
+          padding: 12,
+          marginBottom: 16,
+        }}
       />
 
       <Text style={{ fontWeight: "600", marginBottom: 6 }}>Password</Text>
@@ -44,7 +56,15 @@ export default function LoginScreen({ onLogin }: { onLogin: (role: string) => vo
         value={password}
         onChangeText={setPassword}
         secureTextEntry
-        style={{ borderWidth: 1, borderColor: "#D1D5DB", borderRadius: 8, padding: 12, marginBottom: 24 }}
+        placeholder="Your password"
+        placeholderTextColor="#9CA3AF"
+        style={{
+          borderWidth: 1,
+          borderColor: "#D1D5DB",
+          borderRadius: 8,
+          padding: 12,
+          marginBottom: 24,
+        }}
       />
 
       <Pressable
@@ -63,6 +83,10 @@ export default function LoginScreen({ onLogin }: { onLogin: (role: string) => vo
           <Text style={{ color: "white", fontWeight: "600" }}>Sign in</Text>
         )}
       </Pressable>
+
+      <Text style={{ color: "#9CA3AF", fontSize: 11, textAlign: "center", marginTop: 32 }}>
+        Wait wisely, not blindly.
+      </Text>
     </View>
   );
 }

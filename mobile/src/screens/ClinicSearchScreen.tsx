@@ -9,11 +9,13 @@ export default function ClinicSearchScreen({
   onSelectClinic,
   onSelectDoctor,
   onViewClinic,
+  onOpenMap,
 }: {
   onBack: () => void;
   onSelectClinic: (clinicId: number) => void;
   onSelectDoctor: (doctorId: number) => void;
   onViewClinic: (clinicId: number) => void;
+  onOpenMap: () => void;
 }) {
   const [tab, setTab] = useState<Tab>("clinic");
   const [q, setQ] = useState("");
@@ -93,6 +95,21 @@ export default function ClinicSearchScreen({
       </View>
 
       <View style={{ padding: 16, backgroundColor: "white", borderBottomWidth: 1, borderBottomColor: "#E5E7EB" }}>
+        <Pressable
+          onPress={onOpenMap}
+          style={{
+            backgroundColor: "#DBEAFE",
+            padding: 12,
+            borderRadius: 10,
+            alignItems: "center",
+            marginBottom: 12,
+            flexDirection: "row",
+            justifyContent: "center",
+            gap: 6,
+          }}
+        >
+          <Text style={{ color: "#1E40AF", fontWeight: "700" }}>🗺️ Show on Map</Text>
+        </Pressable>
         <TextInput
           value={q}
           onChangeText={setQ}

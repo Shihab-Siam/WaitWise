@@ -16,6 +16,7 @@ import CommunityScreen from "./src/screens/CommunityScreen";
 import PostDetailScreen from "./src/screens/PostDetailScreen";
 import ClinicDetailsScreen from "./src/screens/ClinicDetailsScreen";
 import StaffAnnouncementsScreen from "./src/screens/StaffAnnouncementsScreen";
+import ClinicMapScreen from "./src/screens/ClinicMapScreen";
 import { getToken, getUser, clearToken } from "./src/store/auth";
 
 const Stack = createNativeStackNavigator();
@@ -87,6 +88,7 @@ export default function App() {
                 {({ navigation }) => (
                   <ClinicSearchScreen
                     onBack={() => navigation.goBack()}
+		    onOpenMap={() => navigation.navigate("ClinicMap" as never)}
                     onSelectClinic={(clinicId: number) =>
                       navigation.navigate("Booking" as never, { clinicId } as never)
                     }
@@ -99,6 +101,17 @@ export default function App() {
                   />
                 )}
               </Stack.Screen>
+
+		<Stack.Screen name="ClinicMap">
+		  {({ navigation }) => (
+		    <ClinicMapScreen
+		      onBack={() => navigation.goBack()}
+		      onBookClinic={(clinicId: number) =>
+		        navigation.navigate("Booking" as never, { clinicId } as never)
+		      }
+		    />
+		  )}
+		</Stack.Screen>
 
               <Stack.Screen name="Booking">
                 {({ navigation, route }) => (

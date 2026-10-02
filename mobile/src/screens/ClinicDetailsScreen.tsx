@@ -54,7 +54,7 @@ export default function ClinicDetailsScreen({
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: "#F9FAFB" }}>
-      <View style={{ padding: 16, backgroundColor: "#2563EB" }}>
+      <View style={{ padding: 16, paddingTop: 50, backgroundColor: "#2563EB" }}>
         <Text style={{ color: "white", fontSize: 22, fontWeight: "700" }}>
           {clinic.name}
         </Text>

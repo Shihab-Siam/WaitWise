@@ -109,7 +109,7 @@ export default function BookingScreen({
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: "#F9FAFB" }}>
-      <View style={{ padding: 16, backgroundColor: "#2563EB" }}>
+      <View style={{ padding: 16, paddingTop: 50, backgroundColor: "#2563EB" }}>
         <Pressable onPress={onBack}>
           <Text style={{ color: "white", fontWeight: "600" }}>← Back</Text>
         </Pressable>

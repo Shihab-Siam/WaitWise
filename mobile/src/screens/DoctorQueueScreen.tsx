@@ -38,11 +38,10 @@ function statusStyle(status: string, isMe: boolean): { bg: string; fg: string; l
     return { bg: "#DBEAFE", fg: "#1E40AF", label: `👉 ${status}` };
   }
   switch (status) {
-    case "COMPLETED": return { bg: "#F0FDF4", fg: "#166534", label: "Completed" };
     case "SERVING":   return { bg: "#FEF3C7", fg: "#92400E", label: "Serving" };
-    case "WAITING":   return { bg: "#F3F4F6", fg: "#6B7280", label: "Waiting" };
-    case "CHECKED_IN":return { bg: "#F3F4F6", fg: "#6B7280", label: "Checked in" };
-    case "BOOKED":    return { bg: "#F9FAFB", fg: "#9CA3AF", label: "Booked" };
+    case "WAITING":   return { bg: "#FEF3C7", fg: "#92400E", label: "Waiting" };
+    case "CHECKED_IN":return { bg: "#E0F2FE", fg: "#0369A1", label: "Checked in" };
+    case "BOOKED":    return { bg: "#F3F4F6", fg: "#6B7280", label: "Booked" };
     default:          return { bg: "#F9FAFB", fg: "#9CA3AF", label: status };
   }
 }
@@ -100,10 +99,24 @@ export default function DoctorQueueScreen({
   }
 
   const myToken = data.tokens.find((t) => t.isMe);
+  const DONE_STATUSES = ["COMPLETED", "CANCELLED", "NO_SHOW", "SKIPPED"];
+
+  const visibleTokens = data.tokens.filter((t) => {
+    // Hide tokens after me
+    if (myToken && t.tokenNumber > myToken.tokenNumber) return false;
+    // Hide anyone whose turn is over
+    if (DONE_STATUSES.includes(t.liveStatus)) return false;
+    // If I don't have a token here, only show active ones
+    if (!myToken) {
+      return ["SERVING", "WAITING", "CHECKED_IN", "BOOKED"].includes(t.liveStatus);
+    }
+    return true;
+  });
 
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: "#F9FAFB" }}
+      contentContainerStyle={{ paddingBottom: 60 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
     >
       <View style={{ padding: 16, paddingTop: 50, backgroundColor: "#2563EB" }}>
@@ -149,10 +162,11 @@ export default function DoctorQueueScreen({
 
       <View style={{ paddingHorizontal: 16, paddingBottom: 24 }}>
         <Text style={{ fontSize: 14, color: "#6B7280", marginBottom: 8 }}>
-          Today's queue · {data.totalTokens} tokens
+          Ahead of you · {Math.max(0, visibleTokens.length - 1)}{" "}
+          {visibleTokens.length - 1 === 1 ? "token" : "tokens"}
         </Text>
 
-        {data.tokens.map((t) => {
+        {visibleTokens.map((t) => {
           const st = statusStyle(t.liveStatus, t.isMe);
           return (
             <View
@@ -174,9 +188,7 @@ export default function DoctorQueueScreen({
                   #{t.tokenNumber}
                 </Text>
                 {t.isMe && (
-                  <Text style={{ fontSize: 11, color: "#2563EB", fontWeight: "600" }}>
-                    YOU
-                  </Text>
+                  <Text style={{ fontSize: 11, color: "#2563EB", fontWeight: "600" }}>YOU</Text>
                 )}
               </View>
               <View style={{ backgroundColor: st.bg, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6 }}>
@@ -186,8 +198,8 @@ export default function DoctorQueueScreen({
           );
         })}
 
-        <Text style={{ fontSize: 11, color: "#9CA3AF", marginTop: 12, textAlign: "center" }}>
-          Only your own delay is shown. Other patients' delays are private.
+        <Text style={{ fontSize: 13, color: "#2563EB", marginTop: 20, textAlign: "center", fontWeight: "600", fontStyle: "italic" }}>
+          Wait wisely, not blindly.
         </Text>
       </View>
     </ScrollView>

@@ -3,8 +3,8 @@ import { View, Text, TextInput, Pressable, ActivityIndicator, Alert } from "reac
 import { login } from "../api/auth";
 
 export default function LoginScreen({ onLogin }: { onLogin: (role: string) => void }) {
-  const [email, setEmail] = useState("demo@waitwise.dev");
-  const [password, setPassword] = useState("demo12345");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
   async function handleLogin() {

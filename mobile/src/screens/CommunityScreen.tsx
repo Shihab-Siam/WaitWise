@@ -5,7 +5,13 @@ import { getToken } from "../store/auth";
 import { SOCKET_URL } from "../config";
 import { listPosts, createPost, PostSummary } from "../api/community";
 
-export default function CommunityScreen({ onOpenPost }: { onOpenPost: (id: number) => void }) {
+export default function CommunityScreen({
+  onOpenPost,
+  onBack,
+}: {
+  onOpenPost: (id: number) => void;
+  onBack: () => void;
+}) {
   const [posts, setPosts] = useState<PostSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -64,8 +70,13 @@ export default function CommunityScreen({ onOpenPost }: { onOpenPost: (id: numbe
 
   return (
     <View style={{ flex: 1, backgroundColor: "#F9FAFB" }}>
-      <View style={{ padding: 16, backgroundColor: "#2563EB" }}>
-        <Text style={{ color: "white", fontSize: 22, fontWeight: "700" }}>Community</Text>
+      <View style={{ padding: 16, paddingTop: 50, backgroundColor: "#2563EB" }}>
+        <Pressable onPress={onBack}>
+          <Text style={{ color: "white", fontWeight: "600" }}>← Back</Text>
+        </Pressable>
+        <Text style={{ color: "white", fontSize: 22, fontWeight: "700", marginTop: 8 }}>
+          Community
+        </Text>
       </View>
 
       <View style={{ padding: 12, backgroundColor: "white", borderBottomWidth: 1, borderBottomColor: "#E5E7EB" }}>

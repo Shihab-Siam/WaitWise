@@ -15,6 +15,7 @@ import DoctorQueueScreen from "./src/screens/DoctorQueueScreen";
 import CommunityScreen from "./src/screens/CommunityScreen";
 import PostDetailScreen from "./src/screens/PostDetailScreen";
 import ClinicDetailsScreen from "./src/screens/ClinicDetailsScreen";
+import StaffAnnouncementsScreen from "./src/screens/StaffAnnouncementsScreen";
 import { getToken, getUser, clearToken } from "./src/store/auth";
 
 const Stack = createNativeStackNavigator();
@@ -50,10 +51,24 @@ export default function App() {
               {() => <LoginScreen onLogin={(r: string) => setRole(r)} />}
             </Stack.Screen>
           ) : isStaff ? (
-            <Stack.Screen name="StaffHome">
-              {() => <StaffHomeScreen onLogout={logout} />}
-            </Stack.Screen>
-          ) : (
+	  <>
+	    <Stack.Screen name="StaffHome">
+	      {({ navigation }) => (
+	        <StaffHomeScreen
+	          onLogout={logout}
+	          onOpenAnnouncements={() =>
+	            navigation.navigate("StaffAnnouncements" as never)
+	          }
+	        />
+	      )}
+	    </Stack.Screen>
+	    <Stack.Screen name="StaffAnnouncements">
+	      {({ navigation }) => (
+	        <StaffAnnouncementsScreen onBack={() => navigation.goBack()} />
+	      )}
+	    </Stack.Screen>
+	  </>
+	) : (
             <>
               <Stack.Screen name="Home">
                 {({ navigation }) => (
@@ -122,6 +137,7 @@ export default function App() {
               <Stack.Screen name="Community">
                 {({ navigation }) => (
                   <CommunityScreen
+	            onBack={() => navigation.goBack()}
                     onOpenPost={(id: number) =>
                       navigation.navigate("PostDetail" as never, { postId: id } as never)
                     }

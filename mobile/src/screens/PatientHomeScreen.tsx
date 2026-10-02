@@ -3,6 +3,7 @@ import { View, Text, Pressable, ScrollView, ActivityIndicator, RefreshControl } 
 import { MotiView } from "moti";
 import { api } from "../api/client";
 import { getUser, StoredUser } from "../store/auth";
+import AnnouncementBanner from "../components/common/AnnouncementBanner";
 
 type Appointment = {
   id: number;
@@ -108,7 +109,7 @@ export default function PatientHomeScreen({
       style={{ flex: 1, backgroundColor: "#F9FAFB" }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
     >
-      <View style={{ padding: 24, backgroundColor: "#2563EB" }}>
+      <View style={{ padding: 24, paddingTop: 50, backgroundColor: "#2563EB" }}>
         <Text style={{ color: "white", fontSize: 24, fontWeight: "700" }}>
           Hi, {user?.name}
         </Text>
@@ -116,6 +117,8 @@ export default function PatientHomeScreen({
       </View>
 
       <View style={{ padding: 16 }}>
+	<AnnouncementBanner />
+
         <Pressable
           onPress={onBook}
           style={{
@@ -158,14 +161,17 @@ export default function PatientHomeScreen({
                   borderLeftColor: st.fg,
                 }}
               >
-                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                  <Text style={{ fontSize: 13, color: "#6B7280", fontWeight: "600" }}>
-                    {a.clinic?.name}
-                  </Text>
-                  <View style={{ backgroundColor: st.bg, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>
-                    <Text style={{ color: st.fg, fontSize: 11, fontWeight: "600" }}>{st.label}</Text>
-                  </View>
-                </View>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+		  <Text
+		    style={{ flex: 1, fontSize: 13, color: "#6B7280", fontWeight: "600" }}
+		    numberOfLines={2}
+		  >
+		    {a.clinic?.name}
+		  </Text>
+		  <View style={{ backgroundColor: st.bg, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, flexShrink: 0 }}>
+		    <Text style={{ color: st.fg, fontSize: 11, fontWeight: "600" }}>{st.label}</Text>
+		  </View>
+		</View>
 
                 <Text style={{ fontSize: 17, fontWeight: "700", marginTop: 6 }}>
                   {a.doctor?.name}
@@ -246,9 +252,12 @@ export default function PatientHomeScreen({
           <Text style={{ fontWeight: "600", color: "#374151" }}>💬 Open Community</Text>
         </Pressable>
 
-        <Pressable onPress={onLogout} style={{ marginTop: 32, padding: 12, alignItems: "center" }}>
-          <Text style={{ color: "#DC2626", fontWeight: "600" }}>Sign out</Text>
-        </Pressable>
+        <Pressable
+	  onPress={onLogout}
+	  style={{ marginTop: 32, paddingVertical: 16, paddingBottom: 40, alignItems: "center" }}
+	>
+	  <Text style={{ color: "#DC2626", fontWeight: "600" }}>Sign out</Text>
+	</Pressable>
       </View>
     </ScrollView>
   );

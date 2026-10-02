@@ -33,7 +33,13 @@ function formatDelay(sec: number): string {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
-export default function StaffHomeScreen({ onLogout }: { onLogout: () => void }) {
+export default function StaffHomeScreen({
+  onLogout,
+  onOpenAnnouncements,
+}: {
+  onLogout: () => void;
+  onOpenAnnouncements: () => void;
+}) {
   const [user, setUser] = useState<StoredUser | null>(null);
   const [queue, setQueue] = useState<StaffQueue | null>(null);
   const [loading, setLoading] = useState(true);
@@ -180,6 +186,19 @@ export default function StaffHomeScreen({ onLogout }: { onLogout: () => void }) 
             <Text style={{ color: "white", fontWeight: "700" }}>+ Add Walk-in Patient</Text>
           </Pressable>
 
+	<Pressable
+	  onPress={onOpenAnnouncements}
+	  style={{
+	    backgroundColor: "#7C3AED",
+	    padding: 14,
+	    borderRadius: 12,
+	    alignItems: "center",
+	    marginBottom: 20,
+	  }}
+	>
+	  <Text style={{ color: "white", fontWeight: "700" }}>📢 Manage Announcements</Text>
+	</Pressable>
+
           {/* Stats */}
           {queue && (
             <View style={{ flexDirection: "row", gap: 8, marginBottom: 16 }}>
@@ -236,9 +255,12 @@ export default function StaffHomeScreen({ onLogout }: { onLogout: () => void }) 
             );
           })}
 
-          <Pressable onPress={onLogout} style={{ marginTop: 24, padding: 12, alignItems: "center" }}>
-            <Text style={{ color: "#DC2626", fontWeight: "600" }}>Sign out</Text>
-          </Pressable>
+	<Pressable
+	  onPress={onLogout}
+	  style={{ marginTop: 24, paddingVertical: 16, paddingBottom: 40, alignItems: "center" }}
+	>
+	  <Text style={{ color: "#DC2626", fontWeight: "600" }}>Sign out</Text>
+	</Pressable>
         </View>
       </ScrollView>
 

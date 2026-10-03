@@ -76,6 +76,9 @@ CURRENT CONTEXT:
 
   const json: any = await res.json();
 
+  // DEBUG: log Gemini's raw response
+  console.log("[ai] gemini raw:", JSON.stringify(json, null, 2).slice(0, 1500));
+
   if (!res.ok) {
     console.log("[ai] gemini error", json);
     throw Object.assign(
@@ -84,8 +87,13 @@ CURRENT CONTEXT:
     );
   }
 
+  const candidate = json.candidates?.[0];
+  const finishReason = candidate?.finishReason;
+
+  console.log("[ai] finishReason:", finishReason);
+
   const text =
-    json.candidates?.[0]?.content?.parts?.[0]?.text ||
+    candidate?.content?.parts?.[0]?.text ||
     "I couldn't generate a response. Try again.";
 
   return text.trim();

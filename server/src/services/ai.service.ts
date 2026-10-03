@@ -37,6 +37,7 @@ RULES:
 - Use the numbers provided. Don't make up data.
 - Never give medical advice. This is queue/timing only.
 - Be warm but direct.
+- NEVER use markdown formatting like **bold** or *italics*. Write plain text only.
 - If the user asks something outside queue timing, politely redirect.
 
 CURRENT CONTEXT:
@@ -61,7 +62,7 @@ CURRENT CONTEXT:
     ],
     generationConfig: {
       temperature: 0.7,
-      maxOutputTokens: 200,
+      maxOutputTokens: 500,
     },
   };
 

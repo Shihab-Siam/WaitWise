@@ -62,9 +62,11 @@ CURRENT CONTEXT:
     ],
     generationConfig: {
       temperature: 0.7,
-      maxOutputTokens: 500,
+      maxOutputTokens: 2000,
+      thinkingConfig: {
+        thinkingBudget: 0,
+      },
     },
-  };
 
   const res = await fetch(`${GEMINI_URL}?key=${GEMINI_API_KEY}`, {
     method: "POST",

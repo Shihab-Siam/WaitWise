@@ -1,5 +1,5 @@
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent";
+const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
 
 export type AssistantContext = {
   patientName: string;
@@ -27,31 +27,34 @@ export async function askAssistant(
     );
   }
 
-  const systemPrompt = `You are WaitWise, a friendly assistant for patients waiting in a clinic queue in Bangladesh.
+  const lines: string[] = [];
+  lines.push("You are WaitWise, a friendly assistant for patients waiting in a clinic queue in Bangladesh.");
+  lines.push("");
+  lines.push("Your job is to help patients decide WHEN to leave home so they arrive around when their turn is called.");
+  lines.push("");
+  lines.push("RULES:");
+  lines.push("- Answer in 2-4 short sentences maximum.");
+  lines.push("- Give a CLEAR recommendation: leave now, leave in X minutes, you can wait, or you might be late.");
+  lines.push("- Use the numbers provided. Do not make up data.");
+  lines.push("- Never give medical advice. This is queue timing only.");
+  lines.push("- Be warm but direct.");
+  lines.push("- Do NOT use markdown. No asterisks, no bold, no italics. Plain sentences only.");
+  lines.push("- If the user asks something outside queue timing, politely redirect.");
+  lines.push("");
+  lines.push("CURRENT CONTEXT:");
+  lines.push("- Patient: " + ctx.patientName);
+  lines.push("- Doctor: " + ctx.doctorName + " (" + (ctx.specialization || "General") + ")");
+  lines.push("- Clinic: " + ctx.clinicName);
+  lines.push("- Clinic address: " + ctx.clinicAddress);
+  lines.push("- Current time: " + ctx.currentTime);
+  lines.push("- Patient distance to clinic: " + (ctx.distanceKm != null ? ctx.distanceKm.toFixed(1) + " km" : "unknown"));
+  lines.push("- Drive time (with traffic): " + (ctx.driveMinutes != null ? "~" + ctx.driveMinutes + " min" : "unknown"));
+  lines.push("- Walk time: " + (ctx.walkMinutes != null ? "~" + ctx.walkMinutes + " min" : "unknown"));
+  lines.push("- Patients ahead in queue: " + ctx.peopleAhead);
+  lines.push("- Predicted wait time: " + ctx.predictedMinutes + " minutes");
+  lines.push("- Prediction confidence: " + Math.round(ctx.confidence * 100) + "%");
 
-Your job is to help patients decide WHEN to leave home so they arrive around when their turn is called.
-
-RULES:
-- Answer in 2-4 short sentences maximum.
-- Give a CLEAR recommendation: "Leave now", "Leave in X minutes", "You can wait", or "You might be late".
-- Use the numbers provided. Don't make up data.
-- Never give medical advice. This is queue/timing only.
-- Be warm but direct.
-- NEVER use markdown formatting like **bold** or *italics*. Write plain text only.
-- If the user asks something outside queue timing, politely redirect.
-
-CURRENT CONTEXT:
-- Patient: ${ctx.patientName}
-- Doctor: ${ctx.doctorName} (${ctx.specialization ?? "General"})
-- Clinic: ${ctx.clinicName}
-- Clinic address: ${ctx.clinicAddress}
-- Current time: ${ctx.currentTime}
-- Patient's distance to clinic: ${ctx.distanceKm != null ? ctx.distanceKm.toFixed(1) + " km" : "unknown"}
-- Drive time (with traffic): ${ctx.driveMinutes != null ? "~" + ctx.driveMinutes + " min" : "unknown"}
-- Walk time: ${ctx.walkMinutes != null ? "~" + ctx.walkMinutes + " min" : "unknown"}
-- Patients ahead in queue: ${ctx.peopleAhead}
-- Predicted wait time: ${ctx.predictedMinutes} minutes
-- Prediction confidence: ${Math.round(ctx.confidence * 100)}%`;
+  const systemPrompt = lines.join("\n");
 
   const body = {
     contents: [
@@ -63,12 +66,10 @@ CURRENT CONTEXT:
     generationConfig: {
       temperature: 0.7,
       maxOutputTokens: 2000,
-      thinkingConfig: {
-        thinkingBudget: 0,
-      },
     },
+  };
 
-  const res = await fetch(`${GEMINI_URL}?key=${GEMINI_API_KEY}`, {
+  const res = await fetch(GEMINI_URL + "?key=" + GEMINI_API_KEY, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -76,25 +77,20 @@ CURRENT CONTEXT:
 
   const json: any = await res.json();
 
-  // DEBUG: log Gemini's raw response
-  console.log("[ai] gemini raw:", JSON.stringify(json, null, 2).slice(0, 1500));
-
   if (!res.ok) {
     console.log("[ai] gemini error", json);
     throw Object.assign(
-      new Error(json.error?.message || "AI service error"),
+      new Error((json && json.error && json.error.message) || "AI service error"),
       { status: 502 }
     );
   }
 
-  const candidate = json.candidates?.[0];
-  const finishReason = candidate?.finishReason;
-
-  console.log("[ai] finishReason:", finishReason);
-
+  const candidate = json && json.candidates && json.candidates[0];
   const text =
-    candidate?.content?.parts?.[0]?.text ||
-    "I couldn't generate a response. Try again.";
+    (candidate && candidate.content && candidate.content.parts && candidate.content.parts[0] && candidate.content.parts[0].text) ||
+    "I could not generate a response. Please try again.";
 
-  return text.trim();
+  console.log("[ai] finishReason:", candidate && candidate.finishReason, "length:", text.length);
+
+  return String(text).trim();
 }

@@ -16,17 +16,10 @@ export type AssistantContext = {
   currentTime: string;
 };
 
-export async function askAssistant(
+async function callGemini(
   userQuestion: string,
   ctx: AssistantContext
 ): Promise<string> {
-  if (!GEMINI_API_KEY) {
-    throw Object.assign(
-      new Error("GEMINI_API_KEY not configured on server"),
-      { status: 500 }
-    );
-  }
-
   const lines: string[] = [];
   lines.push("You are WaitWise, a friendly assistant for patients waiting in a clinic queue in Bangladesh.");
   lines.push("");
@@ -78,19 +71,89 @@ export async function askAssistant(
   const json: any = await res.json();
 
   if (!res.ok) {
-    console.log("[ai] gemini error", json);
-    throw Object.assign(
-      new Error((json && json.error && json.error.message) || "AI service error"),
-      { status: 502 }
+    const err: any = new Error(
+      (json && json.error && json.error.message) || "AI service error"
     );
+    err.status = res.status;
+    throw err;
   }
 
   const candidate = json && json.candidates && json.candidates[0];
   const text =
-    (candidate && candidate.content && candidate.content.parts && candidate.content.parts[0] && candidate.content.parts[0].text) ||
+    (candidate &&
+      candidate.content &&
+      candidate.content.parts &&
+      candidate.content.parts[0] &&
+      candidate.content.parts[0].text) ||
     "I could not generate a response. Please try again.";
 
   console.log("[ai] finishReason:", candidate && candidate.finishReason, "length:", text.length);
 
   return String(text).trim();
+}
+
+function ruleBasedFallback(userQuestion: string, ctx: AssistantContext): string {
+  const ahead = ctx.peopleAhead;
+  const wait = ctx.predictedMinutes;
+  const drive = ctx.driveMinutes;
+
+  const parts: string[] = [];
+
+  if (ahead === 0) {
+    parts.push("You are next in the queue.");
+  } else {
+    parts.push("There are " + ahead + " patients ahead of you.");
+  }
+
+  if (wait > 0) {
+    parts.push("Expected wait is about " + wait + " minutes.");
+  }
+
+  if (drive != null) {
+    const buffer = Math.max(0, wait - drive - 5);
+    if (buffer <= 5) {
+      parts.push("You should leave now to arrive on time.");
+    } else {
+      parts.push("You can leave home in about " + buffer + " minutes and still arrive on time.");
+    }
+  } else {
+    parts.push("Check the queue status again shortly.");
+  }
+
+  return parts.join(" ");
+}
+
+export async function askAssistant(
+  userQuestion: string,
+  ctx: AssistantContext
+): Promise<string> {
+  if (!GEMINI_API_KEY) {
+    return ruleBasedFallback(userQuestion, ctx);
+  }
+
+  // Try up to 3 times for 503 / high-demand errors
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      return await callGemini(userQuestion, ctx);
+    } catch (err: any) {
+      const is503 = err && err.status === 503;
+      console.log("[ai] attempt " + attempt + " failed:", err && err.message);
+
+      if (is503 && attempt < 3) {
+        // Wait before retrying: 1.5s, 3s
+        await new Promise((r) => setTimeout(r, attempt * 1500));
+        continue;
+      }
+
+      // On the last attempt, or non-retryable error, fall back
+      if (is503) {
+        console.log("[ai] falling back to rule-based answer");
+        return ruleBasedFallback(userQuestion, ctx);
+      }
+
+      throw Object.assign(err, { status: 502 });
+    }
+  }
+
+  return ruleBasedFallback(userQuestion, ctx);
 }

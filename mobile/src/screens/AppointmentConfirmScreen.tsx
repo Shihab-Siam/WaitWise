@@ -24,10 +24,12 @@ export default function AppointmentConfirmScreen({
   appointmentId,
   onViewQueue,
   onDone,
+  onOpenAi,
 }: {
   appointmentId: number;
   onViewQueue: (doctorId: number) => void;
   onDone: () => void;
+  onOpenAi: () => void;
 }) {
   const [appointment, setAppointment] = useState<any>(null);
   const [prediction, setPrediction] = useState<any>(null);
@@ -194,6 +196,21 @@ export default function AppointmentConfirmScreen({
         >
           <Text style={{ color: "white", fontWeight: "700", fontSize: 16 }}>📊 View Live Queue</Text>
         </Pressable>
+
+	<Pressable
+	  onPress={onOpenAi}
+	  style={{
+	    backgroundColor: "#7C3AED",
+	    padding: 16,
+	    borderRadius: 12,
+	    alignItems: "center",
+	    marginBottom: 10,
+	  }}
+	>
+	  <Text style={{ color: "white", fontWeight: "700", fontSize: 16 }}>
+	    🤖 Ask Should I Go Now?
+	  </Text>
+	</Pressable>
 
         <Pressable
           onPress={onDone}

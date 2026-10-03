@@ -18,6 +18,7 @@ import ClinicDetailsScreen from "./src/screens/ClinicDetailsScreen";
 import StaffAnnouncementsScreen from "./src/screens/StaffAnnouncementsScreen";
 import ClinicMapScreen from "./src/screens/ClinicMapScreen";
 import ClinicLocationScreen from "./src/screens/ClinicLocationScreen";
+import AiAssistantScreen from "./src/screens/AiAssistantScreen";
 import { getToken, getUser, clearToken } from "./src/store/auth";
 
 const Stack = createNativeStackNavigator();
@@ -138,17 +139,34 @@ export default function App() {
                 )}
               </Stack.Screen>
 
-              <Stack.Screen name="AppointmentConfirm">
-                {({ navigation, route }) => (
-                  <AppointmentConfirmScreen
-                    appointmentId={(route.params as any).appointmentId}
-                    onViewQueue={(doctorId: number) =>
-                      navigation.navigate("DoctorQueue" as never, { doctorId } as never)
-                    }
-                    onDone={() => navigation.navigate("Home" as never)}
-                  />
-                )}
-              </Stack.Screen>
+		<Stack.Screen name="AppointmentConfirm">
+		  {({ navigation, route }) => (
+		    <AppointmentConfirmScreen
+		      appointmentId={(route.params as any).appointmentId}
+		      onViewQueue={(doctorId: number) =>
+		        navigation.navigate("DoctorQueue" as never, { doctorId } as never)
+		      }
+		      onOpenAi={() =>
+		        navigation.navigate(
+		          "AiAssistant" as never,
+		          { appointmentId: (route.params as any).appointmentId } as never
+		        )
+		      }
+		      onDone={() => navigation.navigate("Home" as never)}
+		    />
+		  )}
+		</Stack.Screen>
+
+		<Stack.Screen name="AiAssistant">
+		  {({ navigation, route }) => (
+		    <AiAssistantScreen
+		      appointmentId={(route.params as any).appointmentId}
+		      doctorName="your doctor"
+		      onBack={() => navigation.goBack()}
+		    />
+		  )}
+		</Stack.Screen>
+
 
               <Stack.Screen name="DoctorQueue">
                 {({ navigation, route }) => (

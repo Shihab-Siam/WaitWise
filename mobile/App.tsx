@@ -17,6 +17,7 @@ import PostDetailScreen from "./src/screens/PostDetailScreen";
 import ClinicDetailsScreen from "./src/screens/ClinicDetailsScreen";
 import StaffAnnouncementsScreen from "./src/screens/StaffAnnouncementsScreen";
 import ClinicMapScreen from "./src/screens/ClinicMapScreen";
+import ClinicLocationScreen from "./src/screens/ClinicLocationScreen";
 import { getToken, getUser, clearToken } from "./src/store/auth";
 
 const Stack = createNativeStackNavigator();
@@ -113,6 +114,17 @@ export default function App() {
 		  )}
 		</Stack.Screen>
 
+		<Stack.Screen name="ClinicLocation">
+		  {({ navigation, route }) => (
+		    <ClinicLocationScreen
+		      clinicId={(route.params as any).clinicId}
+		      onBack={() => navigation.goBack()}
+		      onBook={() =>
+		        navigation.navigate("Booking" as never, { clinicId: (route.params as any).clinicId } as never)
+		      }
+		    />
+		  )}
+		</Stack.Screen>
               <Stack.Screen name="Booking">
                 {({ navigation, route }) => (
                   <BookingScreen
@@ -168,10 +180,16 @@ export default function App() {
               </Stack.Screen>
 
               <Stack.Screen name="ClinicDetails">
-                {({ route }) => (
-                  <ClinicDetailsScreen clinicId={(route.params as any).clinicId} />
-                )}
-              </Stack.Screen>
+	        {({ navigation, route }) => (
+	          <ClinicDetailsScreen
+	            clinicId={(route.params as any).clinicId}
+	            onBack={() => navigation.goBack()}
+	            onOpenLocation={() =>
+	              navigation.navigate("ClinicLocation" as never, { clinicId: (route.params as any).clinicId } as never)
+	            }
+	          />
+	       )}
+	     </Stack.Screen>
             </>
           )}
         </Stack.Navigator>

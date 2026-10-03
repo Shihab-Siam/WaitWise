@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { View, Text, Pressable, ActivityIndicator } from "react-native";
-import MapView, { Marker, Callout } from "react-native-maps";
+import MapView, { Marker, UrlTile } from "react-native-maps";
 import { api } from "../api/client";
 
 type ClinicPin = {
@@ -69,6 +69,11 @@ export default function ClinicMapScreen({
           longitudeDelta: 0.08,
         }}
       >
+	<UrlTile
+	    urlTemplate="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+	    maximumZ={19}
+	    flipY={false}
+        />
         {clinics.map((c) => (
           <Marker
             key={c.id}

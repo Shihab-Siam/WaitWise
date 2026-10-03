@@ -11,22 +11,34 @@
       "bundleIdentifier": "com.waitwise.app"
     },
     "android": {
+      "package": "com.waitwise.app",
+      "versionCode": 2,
+      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"],
+      "config": {
+        "googleMaps": {
+          "apiKey": "AIzaSyCtIzU2bouAqSkT8nj9hmOG_eelZMWO1iw"
+        }
+      },
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false,
-      "package": "com.waitwise.app",
-      "versionCode": 2
+      "predictiveBackGestureEnabled": false
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
       "expo-secure-store",
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "WaitWise uses your location to show travel time to clinics."
+        }
+      ]
     ],
     "extra": {
       "eas": {
@@ -36,3 +48,4 @@
     "owner": "shihab-siams-team"
   }
 }
+

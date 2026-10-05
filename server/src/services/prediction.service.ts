@@ -229,8 +229,49 @@ export async function predictForAppointment(appointmentId: number) {
   const avgMinutes = historical ? historical.avg : 12;
   const sampleCount = historical ? historical.sampleCount : 0;
 
+  // Determine the appointment's day
+  const now = new Date();
+  const nowMs = now.getTime();
+  const apptDay = new Date(apptMs);
+  apptDay.setHours(0, 0, 0, 0);
+  const apptDayMs = apptDay.getTime();
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const todayMs = today.getTime();
+
+  const daysUntil = Math.round((apptDayMs - todayMs) / (24 * 60 * 60 * 1000));
+
+  // Doctor's scheduled start time for that day
+  const doctor = await db.orm.public.Doctor
+    .where({ id: appointment.doctorId })
+    .first();
+
+  const doctorStartMs =
+    apptDayMs + ((doctor?.visitStartMinute ?? 540) * 60 * 1000);
+
   const peopleAhead = ahead.length;
-  const predictedMinutes = Math.round(peopleAhead * avgMinutes);
+  const serviceTimeMs = 60 * 1000;
+
+  // Compute the time until your turn
+  let myTurnMs: number;
+
+  if (apptDayMs > todayMs) {
+    // Future day: count full days + doctor's start + position
+    myTurnMs = doctorStartMs + peopleAhead * serviceTimeMs;
+  } else if (apptDayMs === todayMs) {
+    // Today: turn comes at doctorStart + position, but not before NOW
+    const turnToday = doctorStartMs + peopleAhead * serviceTimeMs;
+    myTurnMs = Math.max(nowMs, turnToday);
+  } else {
+    // Past day
+    myTurnMs = nowMs;
+  }
+
+  const predictedMinutes = Math.max(
+    0,
+    Math.round((myTurnMs - nowMs) / 60000)
+  );
 
   let confidence = 0.2;
   if (historical) {
@@ -249,8 +290,15 @@ export async function predictForAppointment(appointmentId: number) {
     appointmentId,
     doctorId: appointment.doctorId,
     date: apptDate,
+    daysUntil,
     position: peopleAhead + 1,
     totalForDay: sameDay.length,
+    doctorStartsInMinutes: Math.max(
+      0,
+      Math.round((doctorStartMs - nowMs) / 60000)
+    ),
+    doctorVisitStartMinute: doctor?.visitStartMinute ?? 540,
+    doctorVisitEndMinute: doctor?.visitEndMinute ?? 1020,
     prediction: {
       peopleAhead,
       avgServiceMinutes: Math.round(avgMinutes * 10) / 10,

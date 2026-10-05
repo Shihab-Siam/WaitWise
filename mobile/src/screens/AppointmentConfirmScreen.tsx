@@ -3,6 +3,14 @@ import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-nati
 import { MotiView } from "moti";
 import { api } from "../api/client";
 
+function formatMinutes(min: number) {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  const ampm = h < 12 ? "AM" : "PM";
+  const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
+  return `${h12}:${m.toString().padStart(2, "0")} ${ampm}`;
+}
+
 function formatDelay(seconds: number | null | undefined): string {
   if (seconds === null || seconds === undefined) return "—";
   if (seconds <= 0) return "Now";
@@ -114,6 +122,14 @@ export default function AppointmentConfirmScreen({
           <Text style={{ color: "#2563EB", fontSize: 12 }}>
             Room {appointment.doctor?.roomNumber} · ৳{appointment.doctor?.serviceCharge}
           </Text>
+          {appointment.doctor?.visitStartMinute != null &&
+            appointment.doctor?.visitEndMinute != null && (
+              <Text style={{ color: "#6B7280", fontSize: 12, marginTop: 6 }}>
+                🕒 Doctor visits from{" "}
+                {formatMinutes(appointment.doctor.visitStartMinute)} to{" "}
+                {formatMinutes(appointment.doctor.visitEndMinute)}
+              </Text>
+            )}
         </MotiView>
 
         {/* Live status */}
@@ -148,10 +164,11 @@ export default function AppointmentConfirmScreen({
               ⏱ Estimated wait
             </Text>
             <View style={{ flexDirection: "row", alignItems: "baseline", marginTop: 4 }}>
-              <Text style={{ fontSize: 40, fontWeight: "700", color: "#111827" }}>
-                ~{prediction.prediction.predictedMinutes}
-              </Text>
-              <Text style={{ fontSize: 18, color: "#6B7280", marginLeft: 6 }}>min</Text>
+	    <Text style={{ fontSize: 40, fontWeight: "700", color: "#111827" }}>
+	       {prediction.prediction.predictedMinutes >= 60
+	          ? `${Math.floor(prediction.prediction.predictedMinutes / 60)}h ${prediction.prediction.predictedMinutes % 60}m`
+	          : `~${prediction.prediction.predictedMinutes} min`}
+	    </Text>
             </View>
             <Text style={{ fontSize: 13, color: "#6B7280", marginBottom: 12 }}>
               Range: {prediction.prediction.predictedRangeMinutes[0]}–

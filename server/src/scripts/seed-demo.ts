@@ -19,11 +19,12 @@ async function seedDemo() {
     process.exit(1);
   }
 
+  const now = new Date();
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const todayMs = today.getTime();
 
-  // Delete today's appointments
+  // Delete today's existing appointments
   const allAppts = await db.orm.public.Appointment.all();
   const todays = allAppts.filter((a) => {
     const ms = (a.appointmentDate as any).epochMilliseconds;
@@ -37,13 +38,19 @@ async function seedDemo() {
   }
   console.log(`Deleted ${todays.length} old demo appointments`);
 
-  // For each doctor: create 5 appointments, one per patient, round-robin
+  const GAP_MS = 15 * 60 * 1000; // 15 min between patients
   const PATIENTS_PER_DOCTOR = 5;
 
   for (const doctor of doctors) {
+    // Doctor's window start on today
+    const windowStartMs = todayMs + doctor.visitStartMinute * 60 * 1000;
+
+    // Base: whichever is later — the doctor's window start, OR 30 min from now
+    const baseMs = Math.max(windowStartMs, now.getTime() + 30 * 60 * 1000);
+
     for (let i = 0; i < PATIENTS_PER_DOCTOR; i++) {
       const patient = patients[i % patients.length];
-      const apptMs = todayMs + (doctor.visitStartMinute + i * 60) * 60 * 1000;
+      const apptMs = baseMs + i * GAP_MS;
 
       await db.orm.public.Appointment.create({
         patientId: patient.id,
@@ -54,10 +61,10 @@ async function seedDemo() {
         status: "BOOKED",
       });
     }
-    console.log(`  → 5 appointments for ${doctor.name}`);
   }
 
-  console.log("✅ Demo data ready");
+  console.log(`✅ Seeded 5 appointments for ${doctors.length} doctors`);
+  console.log(`   First appointment: 30 min from now, then every 15 min`);
   process.exit(0);
 }
 

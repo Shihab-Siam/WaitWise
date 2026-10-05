@@ -229,44 +229,18 @@ export async function predictForAppointment(appointmentId: number) {
   const avgMinutes = historical ? historical.avg : 12;
   const sampleCount = historical ? historical.sampleCount : 0;
 
-  // Determine the appointment's day
-  const now = new Date();
-  const nowMs = now.getTime();
-  const apptDay = new Date(apptMs);
-  apptDay.setHours(0, 0, 0, 0);
-  const apptDayMs = apptDay.getTime();
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const todayMs = today.getTime();
-
-  const daysUntil = Math.round((apptDayMs - todayMs) / (24 * 60 * 60 * 1000));
-
-  // Doctor's scheduled start time for that day
-  const doctor = await db.orm.public.Doctor
-    .where({ id: appointment.doctorId })
-    .first();
-
-  const doctorStartMs =
-    apptDayMs + ((doctor?.visitStartMinute ?? 540) * 60 * 1000);
-
+  const nowMs = Date.now();
   const peopleAhead = ahead.length;
-  const serviceTimeMs = 60 * 1000;
 
-  // Compute the time until your turn
-  let myTurnMs: number;
+  // Queue drift: if appointments are spaced 15 min apart but service
+  // takes longer, each patient ahead adds (avgMinutes - 15) minutes of delay
+  const APPOINTMENT_SPACING_MIN = 15;
+  const driftPerPatient = Math.max(0, avgMinutes - APPOINTMENT_SPACING_MIN);
+  const totalDrift = peopleAhead * driftPerPatient;
 
-  if (apptDayMs > todayMs) {
-    // Future day: count full days + doctor's start + position
-    myTurnMs = doctorStartMs + peopleAhead * serviceTimeMs;
-  } else if (apptDayMs === todayMs) {
-    // Today: turn comes at doctorStart + position, but not before NOW
-    const turnToday = doctorStartMs + peopleAhead * serviceTimeMs;
-    myTurnMs = Math.max(nowMs, turnToday);
-  } else {
-    // Past day
-    myTurnMs = nowMs;
-  }
+  // The estimated time YOU will be served =
+  // your scheduled time + accumulated queue drift
+  const myTurnMs = apptMs + totalDrift * 60 * 1000;
 
   const predictedMinutes = Math.max(
     0,
@@ -286,6 +260,21 @@ export async function predictForAppointment(appointmentId: number) {
   const predictedMinLow = Math.max(0, predictedMinutes - spread);
   const predictedMaxHigh = predictedMinutes + spread;
 
+  // Get the doctor for visiting-hours display
+  const doctor = await db.orm.public.Doctor
+    .where({ id: appointment.doctorId })
+    .first();
+
+  const daysUntil = Math.round(
+    (() => {
+      const a = new Date(apptMs);
+      a.setHours(0, 0, 0, 0);
+      const t = new Date();
+      t.setHours(0, 0, 0, 0);
+      return (a.getTime() - t.getTime()) / (24 * 60 * 60 * 1000);
+    })()
+  );
+
   return {
     appointmentId,
     doctorId: appointment.doctorId,
@@ -293,16 +282,18 @@ export async function predictForAppointment(appointmentId: number) {
     daysUntil,
     position: peopleAhead + 1,
     totalForDay: sameDay.length,
-    doctorStartsInMinutes: Math.max(
+    scheduledAt: new Date(apptMs).toISOString(),
+    minutesUntilAppointment: Math.max(
       0,
-      Math.round((doctorStartMs - nowMs) / 60000)
+      Math.round((apptMs - nowMs) / 60000)
     ),
+    queueDriftMinutes: Math.round(totalDrift),
     doctorVisitStartMinute: doctor?.visitStartMinute ?? 540,
     doctorVisitEndMinute: doctor?.visitEndMinute ?? 1020,
     prediction: {
       peopleAhead,
       avgServiceMinutes: Math.round(avgMinutes * 10) / 10,
-      currentDelayMinutes: 0,
+      currentDelayMinutes: Math.round(totalDrift),
       predictedMinutes,
       predictedRangeMinutes: [predictedMinLow, predictedMaxHigh],
       confidence: Math.round(confidence * 100) / 100,

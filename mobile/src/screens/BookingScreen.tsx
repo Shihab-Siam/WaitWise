@@ -111,7 +111,11 @@ export default function BookingScreen({
   }
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: "#F9FAFB" }}>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: "#F9FAFB" }}
+      contentContainerStyle={{ paddingBottom: 80 }}
+      keyboardShouldPersistTaps="handled"
+    >
       <View style={{ padding: 16, paddingTop: 50, backgroundColor: "#2563EB" }}>
         <Pressable onPress={onBack}>
           <Text style={{ color: "white", fontWeight: "600" }}>← Back</Text>
@@ -274,6 +278,7 @@ export default function BookingScreen({
               disabled={booking || !timeSlot}
               style={{
                 marginTop: 12,
+                marginBottom: 20,
                 backgroundColor: booking || !timeSlot ? "#93C5FD" : "#16A34A",
                 padding: 16,
                 borderRadius: 10,

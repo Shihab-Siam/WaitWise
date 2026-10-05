@@ -42,11 +42,8 @@ async function seedDemo() {
   const PATIENTS_PER_DOCTOR = 5;
 
   for (const doctor of doctors) {
-    // Doctor's window start on today
-    const windowStartMs = todayMs + doctor.visitStartMinute * 60 * 1000;
-
-    // Base: whichever is later — the doctor's window start, OR 30 min from now
-    const baseMs = Math.max(windowStartMs, now.getTime() + 30 * 60 * 1000);
+// Always schedule from now + 30 min, ignore doctor's visiting window
+      const baseMs = now.getTime() + 30 * 60 * 1000;
 
     for (let i = 0; i < PATIENTS_PER_DOCTOR; i++) {
       const patient = patients[i % patients.length];

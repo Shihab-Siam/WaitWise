@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { View, Text, Pressable, ScrollView, ActivityIndicator, RefreshControl } from "react-native";
+import {
+  View, Text, Pressable, ScrollView, ActivityIndicator, RefreshControl,
+} from "react-native";
 import { MotiView } from "moti";
 import { api } from "../api/client";
 import { getUser, StoredUser } from "../store/auth";
@@ -14,6 +16,9 @@ type Appointment = {
   delaySeconds: number | null;
   position: number | null;
   totalForDay: number | null;
+  predictedMinutes?: number | null;
+  predictionConfidence?: number | null;
+  doctorStartsInMinutes?: number | null;
   doctor: {
     id: number;
     name: string;
@@ -22,19 +27,34 @@ type Appointment = {
     serviceCharge: number;
     experienceYears: number | null;
     education: string | null;
+    visitStartMinute: number;
+    visitEndMinute: number;
   } | null;
   clinic: { id: number; name: string; address: string } | null;
 };
 
-function formatDelay(seconds: number | null): string {
-  if (seconds === null) return "—";
-  if (seconds <= 0) return "Now";
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = seconds % 60;
-  if (h > 0) return `${h}h ${m}m`;
-  if (m > 0) return `${m}m ${s}s`;
-  return `${s}s`;
+function formatMinutes(min: number) {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  const ampm = h < 12 ? "AM" : "PM";
+  const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
+  return `${h12}:${m.toString().padStart(2, "0")} ${ampm}`;
+}
+
+function formatWait(minutes: number | null | undefined): string {
+  if (minutes == null) return "—";
+  if (minutes <= 0) return "Now";
+  if (minutes >= 1440) {
+    const days = Math.floor(minutes / 1440);
+    const hours = Math.floor((minutes % 1440) / 60);
+    return hours > 0 ? `${days}d ${hours}h` : `${days}d`;
+  }
+  if (minutes >= 60) {
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    return m > 0 ? `${h}h ${m}m` : `${h}h`;
+  }
+  return `${minutes}m`;
 }
 
 function statusColor(status: string): { bg: string; fg: string; label: string } {
@@ -71,7 +91,32 @@ export default function PatientHomeScreen({
       const active = (data.data || []).filter((a: Appointment) =>
         ["BOOKED", "CHECKED_IN", "WAITING", "SERVING"].includes(a.liveStatus)
       );
-      setAppointments(active);
+
+      // Fetch prediction for each active appointment
+      const withPred = await Promise.all(
+        active.map(async (a: Appointment) => {
+          try {
+            const { data: pred } = await api.get(
+              `/api/predictions/appointment/${a.id}`
+            );
+            return {
+              ...a,
+              predictedMinutes: pred.prediction?.predictedMinutes ?? null,
+              predictionConfidence: pred.prediction?.confidence ?? null,
+              doctorStartsInMinutes: pred.doctorStartsInMinutes ?? null,
+            };
+          } catch {
+            return {
+              ...a,
+              predictedMinutes: null,
+              predictionConfidence: null,
+              doctorStartsInMinutes: null,
+            };
+          }
+        })
+      );
+
+      setAppointments(withPred);
     } catch {}
   }, []);
 
@@ -107,6 +152,7 @@ export default function PatientHomeScreen({
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: "#F9FAFB" }}
+      contentContainerStyle={{ paddingBottom: 80 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
     >
       <View style={{ padding: 24, paddingTop: 50, backgroundColor: "#2563EB" }}>
@@ -117,7 +163,7 @@ export default function PatientHomeScreen({
       </View>
 
       <View style={{ padding: 16 }}>
-	<AnnouncementBanner />
+        <AnnouncementBanner />
 
         <Pressable
           onPress={onBook}
@@ -161,26 +207,58 @@ export default function PatientHomeScreen({
                   borderLeftColor: st.fg,
                 }}
               >
-                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
-		  <Text
-		    style={{ flex: 1, fontSize: 13, color: "#6B7280", fontWeight: "600" }}
-		    numberOfLines={2}
-		  >
-		    {a.clinic?.name}
-		  </Text>
-		  <View style={{ backgroundColor: st.bg, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, flexShrink: 0 }}>
-		    <Text style={{ color: st.fg, fontSize: 11, fontWeight: "600" }}>{st.label}</Text>
-		  </View>
-		</View>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    justifyContent: "space-between",
+                    alignItems: "flex-start",
+                    gap: 8,
+                  }}
+                >
+                  <Text
+                    style={{ flex: 1, fontSize: 13, color: "#6B7280", fontWeight: "600" }}
+                    numberOfLines={2}
+                  >
+                    {a.clinic?.name}
+                  </Text>
+                  <View
+                    style={{
+                      backgroundColor: st.bg,
+                      paddingHorizontal: 8,
+                      paddingVertical: 3,
+                      borderRadius: 6,
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Text style={{ color: st.fg, fontSize: 11, fontWeight: "600" }}>
+                      {st.label}
+                    </Text>
+                  </View>
+                </View>
 
                 <Text style={{ fontSize: 17, fontWeight: "700", marginTop: 6 }}>
                   {a.doctor?.name}
                 </Text>
-                <Text style={{ color: "#2563EB", fontSize: 12, marginBottom: 8 }}>
-                  {a.doctor?.specialization} · Room {a.doctor?.roomNumber} · ৳{a.doctor?.serviceCharge}
+                <Text style={{ color: "#2563EB", fontSize: 12 }}>
+                  {a.doctor?.specialization} · Room {a.doctor?.roomNumber} · ৳
+                  {a.doctor?.serviceCharge}
                 </Text>
 
-                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 8 }}>
+                {a.doctor?.visitStartMinute != null && a.doctor?.visitEndMinute != null && (
+                  <Text style={{ color: "#6B7280", fontSize: 11, marginTop: 4 }}>
+                    🕒 Visits {formatMinutes(a.doctor.visitStartMinute)} –{" "}
+                    {formatMinutes(a.doctor.visitEndMinute)}
+                  </Text>
+                )}
+
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    marginTop: 12,
+                  }}
+                >
                   <View>
                     <Text style={{ fontSize: 12, color: "#6B7280" }}>Token</Text>
                     <Text style={{ fontSize: 28, fontWeight: "700", color: "#2563EB" }}>
@@ -189,10 +267,10 @@ export default function PatientHomeScreen({
                   </View>
                   <View style={{ alignItems: "flex-end" }}>
                     <Text style={{ fontSize: 12, color: "#6B7280" }}>
-                      {a.delaySeconds === 0 && a.liveStatus === "SERVING" ? "Your turn" : "Delay"}
+                      {a.liveStatus === "SERVING" ? "Your turn" : "Estimated wait"}
                     </Text>
                     <Text style={{ fontSize: 24, fontWeight: "700", color: st.fg }}>
-                      {formatDelay(a.delaySeconds)}
+                      {a.liveStatus === "SERVING" ? "Now" : formatWait(a.predictedMinutes)}
                     </Text>
                     {a.position && a.totalForDay && (
                       <Text style={{ fontSize: 11, color: "#9CA3AF", marginTop: 2 }}>
@@ -228,7 +306,9 @@ export default function PatientHomeScreen({
                         borderColor: "#FCA5A5",
                       }}
                     >
-                      <Text style={{ color: "#DC2626", fontWeight: "600", fontSize: 13 }}>Cancel</Text>
+                      <Text style={{ color: "#DC2626", fontWeight: "600", fontSize: 13 }}>
+                        Cancel
+                      </Text>
                     </Pressable>
                   )}
                 </View>
@@ -253,11 +333,16 @@ export default function PatientHomeScreen({
         </Pressable>
 
         <Pressable
-	  onPress={onLogout}
-	  style={{ marginTop: 32, paddingVertical: 16, paddingBottom: 40, alignItems: "center" }}
-	>
-	  <Text style={{ color: "#DC2626", fontWeight: "600" }}>Sign out</Text>
-	</Pressable>
+          onPress={onLogout}
+          style={{
+            marginTop: 32,
+            paddingVertical: 16,
+            paddingBottom: 40,
+            alignItems: "center",
+          }}
+        >
+          <Text style={{ color: "#DC2626", fontWeight: "600" }}>Sign out</Text>
+        </Pressable>
       </View>
     </ScrollView>
   );

@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   Alert,
   Platform,
+  TextInput,
 } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { api } from "../api/client";
@@ -28,6 +29,8 @@ export default function BookingScreen({
   onBack: () => void;
   onBooked: (appointmentId: number) => void;
 }) {
+  const [symptoms, setSymptoms] = useState("");
+  const [notes, setNotes] = useState("");
   const [clinic, setClinic] = useState<any>(null);
   const [doctors, setDoctors] = useState<any[]>([]);
   const [selectedDoctor, setSelectedDoctor] = useState<any>(null);
@@ -224,6 +227,47 @@ export default function BookingScreen({
                 );
               })}
             </View>
+
+            <Text style={{ fontWeight: "700", fontSize: 16, marginBottom: 8, marginTop: 4 }}>
+              Symptoms
+            </Text>
+            <TextInput
+              value={symptoms}
+              onChangeText={setSymptoms}
+              placeholder="e.g. fever, headache, cough"
+              placeholderTextColor="#9CA3AF"
+              multiline
+              style={{
+                backgroundColor: "white",
+                borderWidth: 1,
+                borderColor: "#E5E7EB",
+                borderRadius: 10,
+                padding: 12,
+                minHeight: 60,
+                textAlignVertical: "top",
+                marginBottom: 16,
+                color: "#111827",
+              }}
+            />
+
+            <Text style={{ fontWeight: "700", fontSize: 16, marginBottom: 8 }}>
+              Notes for doctor
+            </Text>
+            <TextInput
+              value={notes}
+              onChangeText={setNotes}
+              placeholder="Anything the doctor should know (optional)"
+              placeholderTextColor="#9CA3AF"
+              style={{
+                backgroundColor: "white",
+                borderWidth: 1,
+                borderColor: "#E5E7EB",
+                borderRadius: 10,
+                padding: 12,
+                marginBottom: 16,
+                color: "#111827",
+              }}
+            />
 
             <Pressable
               onPress={confirm}

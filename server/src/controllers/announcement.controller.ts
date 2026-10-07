@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import { z } from "zod";
 import * as announcementService from "../services/announcement.service.ts";
+import { db } from "../prisma/db.ts";
 
 const createSchema = z.object({
   clinicId: z.number().int().positive(),
@@ -13,6 +14,17 @@ export async function create(req: Request, res: Response, next: NextFunction) {
   try {
     const user = (req as any).user;
     const parsed = createSchema.parse(req.body);
+
+    // Staff can only broadcast for a clinic they are assigned to.
+    const assignments = await db.orm.public.StaffAssignment
+      .where({ userId: user.sub })
+      .all();
+    const allowedClinicIds = new Set(assignments.map((a: any) => a.clinicId));
+    if (allowedClinicIds.size === 0 || !allowedClinicIds.has(parsed.clinicId)) {
+      res.status(403).json({ error: "You are not assigned to this clinic" });
+      return;
+    }
+
     const result = await announcementService.createAnnouncement({
       ...parsed,
       authorId: user.sub,

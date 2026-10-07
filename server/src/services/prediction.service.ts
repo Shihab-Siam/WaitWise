@@ -10,28 +10,17 @@ function minutesBetween(a: Temporal.Instant, b: Temporal.Instant): number {
   return (bMs - aMs) / 1000 / 60;
 }
 
-/**
- * Average minutes between consecutive CALLED events for a doctor,
- * over the last N days of queue history.
- * Returns null if there's not enough data.
- */
 async function historicalServiceMinutes(
   doctorId: number,
   lookbackDays = 30
 ): Promise<{ avg: number; sampleCount: number; stdDev: number } | null> {
-  // Get all appointments for this doctor
-  const appointments = await db.orm.public.Appointment
-    .where({ doctorId })
-    .all();
-
+  const appointments = await db.orm.public.Appointment.where({ doctorId }).all();
   const apptIds = new Set(appointments.map((a) => a.id));
 
-  // Get all queue entries for these appointments
   const allEntries = await db.orm.public.QueueEntry.all();
   const entries = allEntries.filter((e) => apptIds.has(e.appointmentId));
   const entryIds = new Set(entries.map((e) => e.id));
 
-  // Get all CALLED events for these entries
   const cutoffMs =
     (Temporal.Now.instant().subtract({ hours: lookbackDays * 24 }) as any)
       .epochMilliseconds;
@@ -52,37 +41,25 @@ async function historicalServiceMinutes(
 
   if (calledEvents.length < 2) return null;
 
-  // Compute gaps between consecutive CALLED events
   const gaps: number[] = [];
   for (let i = 1; i < calledEvents.length; i++) {
     const gap = minutesBetween(
       calledEvents[i - 1].timestamp as any,
       calledEvents[i].timestamp as any
     );
-    // Filter obviously wrong data (negative, or > 2 hours)
     if (gap > 0 && gap < 120) gaps.push(gap);
   }
-
   if (gaps.length < 1) return null;
 
   const avg = gaps.reduce((s, g) => s + g, 0) / gaps.length;
-  const variance =
-    gaps.reduce((s, g) => s + Math.pow(g - avg, 2), 0) / gaps.length;
+  const variance = gaps.reduce((s, g) => s + Math.pow(g - avg, 2), 0) / gaps.length;
   const stdDev = Math.sqrt(variance);
 
   return { avg, sampleCount: gaps.length, stdDev };
 }
 
-/**
- * For a doctor+date, compute prediction for the NEXT patient to be called.
- * Returns null if there's no one waiting.
- */
 export async function predictForDoctor(doctorId: number, dateKey: string) {
-  // 1. Get same-day queue entries for this doctor
-  const appointments = await db.orm.public.Appointment
-    .where({ doctorId })
-    .all();
-
+  const appointments = await db.orm.public.Appointment.where({ doctorId }).all();
   const sameDayAppointments = appointments.filter(
     (a) => toDateKey(a.appointmentDate as any) === dateKey
   );
@@ -106,21 +83,24 @@ export async function predictForDoctor(doctorId: number, dateKey: string) {
       currentServing: current ? current.queueNumber : null,
       waitingCount: 0,
       prediction: null,
+      reason: "no_waiting_patients",
       lastUpdated: Temporal.Now.instant().toString(),
     };
   }
 
-  // 2. Historical service time
   const historical = await historicalServiceMinutes(doctorId);
-
-  // 3. Fallback: if no history, use a conservative 12-minute default
   const avgMinutes = historical ? historical.avg : 12;
   const sampleCount = historical ? historical.sampleCount : 0;
 
-  // 4. Count people ahead of the NEXT waiting patient (i.e. everyone waiting)
-  const peopleAhead = waiting.length;
+  // Walk-in padding: walk-ins consume more time than scheduled slots
+  const doctor = await db.orm.public.Doctor.where({ id: doctorId }).first();
+  const walkInPadding = (doctor as any)?.walkInPaddingMinutes ?? 12;
+  const walkInsToday = sameDayAppointments.filter(
+    (a) => (a as any).isWalkIn === true
+  ).length;
+  const walkInExtra = walkInsToday * walkInPadding;
 
-  // 5. Current delay: how long since last COMPLETED event today?
+  const peopleAhead = waiting.length;
   const allEvents = await db.orm.public.QueueEvent.all();
   const entryIdSet = new Set(entries.map((e) => e.id));
   const todayEvents = allEvents
@@ -128,8 +108,7 @@ export async function predictForDoctor(doctorId: number, dateKey: string) {
       (e) =>
         entryIdSet.has(e.queueEntryId) &&
         (e.timestamp as any).epochMilliseconds >=
-          (Temporal.Now.instant().subtract({ hours: 24 }) as any)
-            .epochMilliseconds
+          (Temporal.Now.instant().subtract({ hours: 24 }) as any).epochMilliseconds
     )
     .sort(
       (a, b) =>
@@ -137,10 +116,8 @@ export async function predictForDoctor(doctorId: number, dateKey: string) {
         (a.timestamp as any).epochMilliseconds
     );
 
-  const lastCompleted = todayEvents.find((e) => e.eventType === "COMPLETED");
   let currentDelayMinutes = 0;
   if (current) {
-    // How long has the current entry been CALLED without completing?
     const calledEvent = todayEvents
       .filter((e) => e.queueEntryId === current.id)
       .find((e) => e.eventType === "CALLED");
@@ -149,31 +126,23 @@ export async function predictForDoctor(doctorId: number, dateKey: string) {
         calledEvent.timestamp as any,
         Temporal.Now.instant()
       );
-      // Any elapsed beyond the average is treated as delay
       currentDelayMinutes = Math.max(0, elapsed - avgMinutes);
     }
   }
 
-  // 6. Predicted minutes for the next waiting patient
   const predictedMinutes = Math.round(
-    peopleAhead * avgMinutes + currentDelayMinutes
+    peopleAhead * avgMinutes + currentDelayMinutes + walkInExtra
   );
 
-  // 7. Confidence: based on sample count and variance
-  //    Low variance → high confidence. More samples → higher confidence.
-  let confidence = 0.3; // floor
+  let confidence = 0.3;
   if (historical) {
-    // Sample-based factor: 0 → 0.3, 20+ samples → 1.0
     const sampleFactor = Math.min(1, historical.sampleCount / 20);
-    // Variance factor: stdDev 0 → 1.0, stdDev 15+ → 0.3
     const varianceFactor = Math.max(0.3, 1 - historical.stdDev / 20);
     confidence = Math.min(0.95, 0.4 + 0.55 * sampleFactor * varianceFactor);
   } else {
-    // No history → low confidence, wide uncertainty
     confidence = 0.2;
   }
 
-  // 8. Uncertainty range: wider when confidence is low
   const uncertaintySpread = Math.round(
     (1 - confidence) * avgMinutes * Math.max(1, peopleAhead)
   );
@@ -190,6 +159,7 @@ export async function predictForDoctor(doctorId: number, dateKey: string) {
       peopleAhead,
       avgServiceMinutes: Math.round(avgMinutes * 10) / 10,
       currentDelayMinutes: Math.round(currentDelayMinutes),
+      walkInExtraMinutes: Math.round(walkInExtra),
       predictedMinutes,
       predictedRangeMinutes: [predictedMinLow, predictedMaxHigh],
       confidence: Math.round(confidence * 100) / 100,
@@ -199,6 +169,10 @@ export async function predictForDoctor(doctorId: number, dateKey: string) {
   };
 }
 
+/**
+ * Structured response. Never returns bare null for `prediction`.
+ * When there is no active queue yet, returns prediction=null with reason.
+ */
 export async function predictForAppointment(appointmentId: number) {
   const appointment = await db.orm.public.Appointment
     .where({ id: appointmentId })
@@ -229,18 +203,67 @@ export async function predictForAppointment(appointmentId: number) {
   const avgMinutes = historical ? historical.avg : 12;
   const sampleCount = historical ? historical.sampleCount : 0;
 
+  const doctor = await db.orm.public.Doctor
+    .where({ id: appointment.doctorId })
+    .first();
+
   const nowMs = Date.now();
   const peopleAhead = ahead.length;
 
-  // Queue drift: if appointments are spaced 15 min apart but service
-  // takes longer, each patient ahead adds (avgMinutes - 15) minutes of delay
   const APPOINTMENT_SPACING_MIN = 15;
   const driftPerPatient = Math.max(0, avgMinutes - APPOINTMENT_SPACING_MIN);
   const totalDrift = peopleAhead * driftPerPatient;
 
-  // The estimated time YOU will be served =
-  // your scheduled time + accumulated queue drift
-  const myTurnMs = apptMs + totalDrift * 60 * 1000;
+  // Walk-in padding: add extra minutes for every walk-in ahead of you
+  const walkInPadding = (doctor as any)?.walkInPaddingMinutes ?? 12;
+  const walkInsAhead = ahead.filter((a) => (a as any).isWalkIn === true).length;
+  const walkInExtraMin = walkInsAhead * walkInPadding;
+
+  const myTurnMs = apptMs + (totalDrift + walkInExtraMin) * 60 * 1000;
+
+  const minutesUntilAppointment = Math.max(
+    0,
+    Math.round((apptMs - nowMs) / 60000)
+  );
+
+  const daysUntil = Math.round(
+    (() => {
+      const a = new Date(apptMs);
+      a.setHours(0, 0, 0, 0);
+      const t = new Date();
+      t.setHours(0, 0, 0, 0);
+      return (a.getTime() - t.getTime()) / (24 * 60 * 60 * 1000);
+    })()
+  );
+
+  const base = {
+    appointmentId,
+    doctorId: appointment.doctorId,
+    date: apptDate,
+    daysUntil,
+    position: peopleAhead + 1,
+    totalForDay: sameDay.length,
+    scheduledAt: new Date(apptMs).toISOString(),
+    minutesUntilAppointment,
+    queueDriftMinutes: Math.round(totalDrift),
+    walkInPaddingMinutes: Math.round(walkInExtraMin),
+    doctorVisitStartMinute: doctor?.visitStartMinute ?? 540,
+    doctorVisitEndMinute: doctor?.visitEndMinute ?? 1020,
+  };
+
+  // Not yet active — clinic hasn't opened, or all appointments are in the future
+  const appointmentStarted = nowMs >= apptMs;
+  if (
+    peopleAhead === 0 &&
+    !appointmentStarted &&
+    ["BOOKED", "CHECKED_IN"].includes(appointment.status)
+  ) {
+    return {
+      ...base,
+      prediction: null,
+      reason: "no_active_queue",
+    };
+  }
 
   const predictedMinutes = Math.max(
     0,
@@ -260,44 +283,18 @@ export async function predictForAppointment(appointmentId: number) {
   const predictedMinLow = Math.max(0, predictedMinutes - spread);
   const predictedMaxHigh = predictedMinutes + spread;
 
-  // Get the doctor for visiting-hours display
-  const doctor = await db.orm.public.Doctor
-    .where({ id: appointment.doctorId })
-    .first();
-
-  const daysUntil = Math.round(
-    (() => {
-      const a = new Date(apptMs);
-      a.setHours(0, 0, 0, 0);
-      const t = new Date();
-      t.setHours(0, 0, 0, 0);
-      return (a.getTime() - t.getTime()) / (24 * 60 * 60 * 1000);
-    })()
-  );
-
   return {
-    appointmentId,
-    doctorId: appointment.doctorId,
-    date: apptDate,
-    daysUntil,
-    position: peopleAhead + 1,
-    totalForDay: sameDay.length,
-    scheduledAt: new Date(apptMs).toISOString(),
-    minutesUntilAppointment: Math.max(
-      0,
-      Math.round((apptMs - nowMs) / 60000)
-    ),
-    queueDriftMinutes: Math.round(totalDrift),
-    doctorVisitStartMinute: doctor?.visitStartMinute ?? 540,
-    doctorVisitEndMinute: doctor?.visitEndMinute ?? 1020,
+    ...base,
     prediction: {
       peopleAhead,
       avgServiceMinutes: Math.round(avgMinutes * 10) / 10,
-      currentDelayMinutes: Math.round(totalDrift),
+      currentDelayMinutes: Math.round(totalDrift + walkInExtraMin),
+      walkInExtraMinutes: Math.round(walkInExtraMin),
       predictedMinutes,
       predictedRangeMinutes: [predictedMinLow, predictedMaxHigh],
       confidence: Math.round(confidence * 100) / 100,
       basedOnSamples: sampleCount,
     },
+    reason: "ok",
   };
 }

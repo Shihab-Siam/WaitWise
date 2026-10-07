@@ -1,3 +1,15 @@
+let MapView: any = null;
+let Marker: any = null;
+let Polyline: any = null;
+try {
+  const maps = require("react-native-maps");
+  MapView = maps.default;
+  Marker = maps.Marker;
+  Polyline = maps.Polyline;
+} catch {
+  // maps not available — running in Expo Go
+}
+
 import { useEffect, useState } from "react";
 import {
   View, Text, Pressable, ScrollView, ActivityIndicator, Linking, Alert,
@@ -92,6 +104,22 @@ export default function ClinicLocationScreen({
       </View>
     );
   }
+
+if (!MapView) {
+  return (
+    <View style={{ flex: 1, justifyContent: "center", padding: 24, backgroundColor: "#F9FAFB" }}>
+      <Text style={{ fontSize: 18, fontWeight: "700", marginBottom: 8 }}>
+        Map unavailable in Expo Go
+      </Text>
+      <Text style={{ color: "#6B7280", marginBottom: 24 }}>
+        Native maps require a development build. Use the APK for the full map experience.
+      </Text>
+      <Pressable onPress={onBack} style={{ padding: 14, backgroundColor: "#2563EB", borderRadius: 8, alignItems: "center" }}>
+        <Text style={{ color: "white", fontWeight: "700" }}>Go back</Text>
+      </Pressable>
+    </View>
+  );
+}
 
   return (
     <ScrollView

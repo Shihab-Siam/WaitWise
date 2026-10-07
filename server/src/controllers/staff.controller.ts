@@ -10,6 +10,11 @@ const querySchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });
 
+const actionBodySchema = z.object({
+  appointmentId: z.number().int().positive().optional(),
+  tokenNumber: z.number().int().positive().optional(),
+});
+
 const walkInSchema = z.object({
   doctorId: z.number().int().positive(),
   patientName: z.string().min(2),
@@ -33,9 +38,42 @@ function todayKey() {
   return new Date().toISOString().slice(0, 10);
 }
 
+/** Return the doctorId(s) the current staff user is assigned to. */
+async function assignmentDoctorIds(userId: number): Promise<number[]> {
+  const rows = await db.orm.public.StaffAssignment.where({ userId }).all();
+  return rows.map((r: any) => r.doctorId).filter((x: any) => typeof x === "number");
+}
+
+async function assertCanManage(userId: number, doctorId: number) {
+  const ids = await assignmentDoctorIds(userId);
+  if (!ids.includes(doctorId)) {
+    throw Object.assign(new Error("Not assigned to this doctor"), { status: 403 });
+  }
+}
+
+export async function myAssignments(req: Request, res: Response, next: NextFunction) {
+  try {
+    const userId = (req as any).user.sub;
+    const rows = await db.orm.public.StaffAssignment.where({ userId }).all();
+    const doctors = await db.orm.public.Doctor.all();
+    const clinics = await db.orm.public.Clinic.all();
+    res.json({
+      assignments: rows.map((r: any) => ({
+        doctorId: r.doctorId,
+        clinicId: r.clinicId,
+        doctorName: doctors.find((d) => d.id === r.doctorId)?.name ?? null,
+        clinicName: clinics.find((c) => c.id === r.clinicId)?.name ?? null,
+      })),
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function getQueue(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = querySchema.parse(req.query);
+    await assertCanManage((req as any).user.sub, parsed.doctorId);
     const dateKey = parsed.date ?? todayKey();
     const data = await staffService.getStaffQueue(parsed.doctorId, dateKey);
     res.json(data);
@@ -47,6 +85,7 @@ export async function getQueue(req: Request, res: Response, next: NextFunction) 
 export async function callNext(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = querySchema.parse(req.query);
+    await assertCanManage((req as any).user.sub, parsed.doctorId);
     const dateKey = parsed.date ?? todayKey();
     const staffId = (req as any).user.sub;
     await queueService.advanceQueue(parsed.doctorId, dateKey, staffId);
@@ -60,8 +99,14 @@ export async function callNext(req: Request, res: Response, next: NextFunction) 
 export async function completeOnly(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = querySchema.parse(req.query);
+    await assertCanManage((req as any).user.sub, parsed.doctorId);
+    const body = actionBodySchema.parse(req.body ?? {});
     const dateKey = parsed.date ?? todayKey();
-    const result = await staffService.completeOnly(parsed.doctorId, dateKey);
+    const result = await staffService.completeOnly(
+      parsed.doctorId,
+      dateKey,
+      body.appointmentId
+    );
     res.json(result);
   } catch (err) {
     next(err);
@@ -71,8 +116,14 @@ export async function completeOnly(req: Request, res: Response, next: NextFuncti
 export async function skip(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = querySchema.parse(req.query);
+    await assertCanManage((req as any).user.sub, parsed.doctorId);
+    const body = actionBodySchema.parse(req.body ?? {});
     const dateKey = parsed.date ?? todayKey();
-    const result = await staffService.skipCurrent(parsed.doctorId, dateKey);
+    const result = await staffService.skipCurrent(
+      parsed.doctorId,
+      dateKey,
+      body.appointmentId
+    );
     res.json(result);
   } catch (err) {
     next(err);
@@ -82,6 +133,7 @@ export async function skip(req: Request, res: Response, next: NextFunction) {
 export async function start(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = querySchema.parse(req.query);
+    await assertCanManage((req as any).user.sub, parsed.doctorId);
     const dateKey = parsed.date ?? todayKey();
     const result = await staffService.startService(parsed.doctorId, dateKey);
     res.json(result);
@@ -97,6 +149,7 @@ export async function getQueueV2(req: Request, res: Response, next: NextFunction
       res.status(400).json({ error: "doctorId required" });
       return;
     }
+    await assertCanManage((req as any).user.sub, doctorId);
     const data = await staffQueueV2.getStaffQueueV2(doctorId);
     res.json(data);
   } catch (err) {
@@ -107,6 +160,7 @@ export async function getQueueV2(req: Request, res: Response, next: NextFunction
 export async function addWalkIn(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = walkInSchema.parse(req.body);
+    await assertCanManage((req as any).user.sub, parsed.doctorId);
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -133,9 +187,10 @@ export async function addWalkIn(req: Request, res: Response, next: NextFunction)
       return;
     }
 
+    const unique = Date.now();
     const patient = await db.orm.public.User.create({
-      email: `walkin_${Date.now()}@waitwise.local`,
-      username: `walkin_${Date.now()}`,
+      email: `walkin_${unique}@waitwise.local`,
+      username: `walkin_${unique}`,
       passwordHash: "walk-in-no-login",
       name: parsed.patientName,
       phone: parsed.patientPhone ?? null,
@@ -151,7 +206,9 @@ export async function addWalkIn(req: Request, res: Response, next: NextFunction)
       appointmentDate: Temporal.Instant.fromEpochMilliseconds(apptMs),
       tokenNumber: nextToken,
       status: "BOOKED",
-    });
+      // If you added isWalkIn to the contract, keep this line:
+      isWalkIn: true,
+    } as any);
 
     res.status(201).json({
       appointment: {
@@ -166,23 +223,33 @@ export async function addWalkIn(req: Request, res: Response, next: NextFunction)
 }
 
 export async function pauseDoctor(req: Request, res: Response, next: NextFunction) {
-  const doctorId = Number(req.body.doctorId);
-  if (!doctorId) {
-    res.status(400).json({ error: "doctorId required" });
-    return;
+  try {
+    const doctorId = Number(req.body.doctorId);
+    if (!doctorId) {
+      res.status(400).json({ error: "doctorId required" });
+      return;
+    }
+    await assertCanManage((req as any).user.sub, doctorId);
+    pausedDoctors.add(doctorId);
+    res.json({ paused: true, doctorId });
+  } catch (err) {
+    next(err);
   }
-  pausedDoctors.add(doctorId);
-  res.json({ paused: true, doctorId });
 }
 
 export async function resumeDoctor(req: Request, res: Response, next: NextFunction) {
-  const doctorId = Number(req.body.doctorId);
-  if (!doctorId) {
-    res.status(400).json({ error: "doctorId required" });
-    return;
+  try {
+    const doctorId = Number(req.body.doctorId);
+    if (!doctorId) {
+      res.status(400).json({ error: "doctorId required" });
+      return;
+    }
+    await assertCanManage((req as any).user.sub, doctorId);
+    pausedDoctors.delete(doctorId);
+    res.json({ paused: false, doctorId });
+  } catch (err) {
+    next(err);
   }
-  pausedDoctors.delete(doctorId);
-  res.json({ paused: false, doctorId });
 }
 
 export async function getPauseStatus(req: Request, res: Response, next: NextFunction) {
@@ -212,6 +279,7 @@ export async function reportDelay(req: Request, res: Response, next: NextFunctio
 export async function callSpecific(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = callSpecificSchema.parse(req.body);
+    await assertCanManage((req as any).user.sub, parsed.doctorId);
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);

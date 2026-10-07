@@ -4,10 +4,10 @@ import { db } from "../prisma/db.ts";
 import bcrypt from "bcrypt";
 
 const DEMO_USERS = [
-  { email: "demo@waitwise.dev",   username: "demo_user",    name: "Demo User",     phone: "+8801700000000" },
-  { email: "patient1@waitwise.dev", username: "patient_one", name: "Karim Ahmed",   phone: "+8801700000001" },
-  { email: "patient2@waitwise.dev", username: "patient_two", name: "Fatima Begum",  phone: "+8801700000002" },
-  { email: "patient3@waitwise.dev", username: "patient_three", name: "Rahim Uddin", phone: "+8801700000003" },
+  { email: "demo@waitwise.dev",     username: "demo_user",      name: "Demo User",    phone: "+8801700000000" },
+  { email: "patient1@waitwise.dev", username: "patient_one",   name: "Karim Ahmed",  phone: "+8801700000001" },
+  { email: "patient2@waitwise.dev", username: "patient_two",   name: "Fatima Begum", phone: "+8801700000002" },
+  { email: "patient3@waitwise.dev", username: "patient_three", name: "Rahim Uddin",  phone: "+8801700000003" },
   { email: "patient4@waitwise.dev", username: "patient_four",  name: "Nasrin Akter", phone: "+8801700000004" },
 ];
 
@@ -33,11 +33,11 @@ async function seedUsers() {
     console.log(`  + Created ${u.email}`);
   }
 
-  // Also create/ensure a staff user
+  // Staff user
   const staffEmail = "staff@waitwise.dev";
-  const staffExists = await db.orm.public.User.where({ email: staffEmail }).first();
-  if (!staffExists) {
-    await db.orm.public.User.create({
+  let staff = await db.orm.public.User.where({ email: staffEmail }).first();
+  if (!staff) {
+    staff = await db.orm.public.User.create({
       email: staffEmail,
       username: "demo_staff",
       passwordHash: hash,
@@ -45,6 +45,26 @@ async function seedUsers() {
       role: "STAFF",
     });
     console.log(`  + Created ${staffEmail}`);
+  }
+
+  // Assign staff to the first doctor of the first clinic
+  const doctor = (await db.orm.public.Doctor.all())[0];
+  if (!doctor) {
+    console.error("No doctors found — run seed.ts first");
+    process.exit(1);
+  }
+
+  const existing = await db.orm.public.StaffAssignment
+    .where({ userId: staff.id, doctorId: doctor.id })
+    .first();
+
+  if (!existing) {
+    await db.orm.public.StaffAssignment.create({
+      userId: staff.id,
+      clinicId: doctor.clinicId,
+      doctorId: doctor.id,
+    });
+    console.log(`  + Assigned ${staffEmail} → ${doctor.name}`);
   }
 
   console.log("✅ All demo users ready");

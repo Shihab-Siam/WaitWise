@@ -23,7 +23,7 @@
       ],
       "config": {
         "googleMaps": {
-          "apiKey": "AIzaSyCtIzU2bouAqSkT8nj9hmOG_eelZMWO1iw"
+          "apiKey": "REPLACE_WITH_ENV"
         }
       },
       "adaptiveIcon": {

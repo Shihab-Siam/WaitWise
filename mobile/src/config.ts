@@ -1,2 +1,3 @@
-export const API_URL = "https://waitwise-ayid.onrender.com";
-export const SOCKET_URL = "https://waitwise-ayid.onrender.com";
+export const API_URL =
+  process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:5000";
+export const SOCKET_URL = API_URL;

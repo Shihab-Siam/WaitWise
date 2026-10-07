@@ -2,7 +2,13 @@ import { useState } from "react";
 import { View, Text, TextInput, Pressable, ActivityIndicator, Alert } from "react-native";
 import { login } from "../api/auth";
 
-export default function LoginScreen({ onLogin }: { onLogin: (role: string) => void }) {
+export default function LoginScreen({
+  onLogin,
+  onGoSignup,
+}: {
+  onLogin: (role: string) => void;
+  onGoSignup: () => void;
+}) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -82,6 +88,15 @@ export default function LoginScreen({ onLogin }: { onLogin: (role: string) => vo
         ) : (
           <Text style={{ color: "white", fontWeight: "600" }}>Sign in</Text>
         )}
+      </Pressable>
+
+      <Pressable
+        onPress={onGoSignup}
+        style={{ marginTop: 16, alignItems: "center" }}
+      >
+        <Text style={{ color: "#2563EB", fontWeight: "600" }}>
+          New to WaitWise? Create an account
+        </Text>
       </Pressable>
 
       <Text style={{ color: "#9CA3AF", fontSize: 11, textAlign: "center", marginTop: 32 }}>

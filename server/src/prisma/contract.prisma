@@ -1,18 +1,13 @@
-// use prisma-next
+// use prisma-8
 
-// -------------------------
-// ENUMS
-// -------------------------
+// ═══════════════════════════════════════════════════════════════
+// WaitWise — Data Contract
+// After editing:  npx prisma contract emit   →   npx prisma db init
+// ═══════════════════════════════════════════════════════════════
 
-enum UserRole {
-  @@type("pg/text@1")
-  PATIENT
-  STAFF
-  ADMIN
-}
+// ─── Enums ────────────────────────────────────────────────────
 
 enum AppointmentStatus {
-  @@type("pg/text@1")
   BOOKED
   CHECKED_IN
   WAITING
@@ -22,8 +17,20 @@ enum AppointmentStatus {
   NO_SHOW
 }
 
+enum ConsultationStatus {
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum DelayReportStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+  RESOLVED
+}
+
 enum QueueStatus {
-  @@type("pg/text@1")
   WAITING
   CALLED
   IN_PROGRESS
@@ -32,27 +39,7 @@ enum QueueStatus {
   CANCELLED
 }
 
-enum ConsultationStatus {
-  @@type("pg/text@1")
-  IN_PROGRESS
-  COMPLETED
-  CANCELLED
-}
-
-enum VerificationType {
-  @@type("pg/text@1")
-  EMAIL
-  PHONE
-}
-
-enum ReactionType {
-  @@type("pg/text@1")
-  LIKE
-  DISLIKE
-}
-
 enum QueueEventType {
-  @@type("pg/text@1")
   CHECKED_IN
   CALLED
   STARTED
@@ -61,58 +48,50 @@ enum QueueEventType {
   CANCELLED
 }
 
-enum DelayReportStatus {
-  @@type("pg/text@1")
-  PENDING
-  VERIFIED
-  REJECTED
-  RESOLVED
+enum ReactionType {
+  LIKE
+  DISLIKE
 }
 
-// -------------------------
-// USER
-// -------------------------
+enum UserRole {
+  PATIENT
+  STAFF
+  ADMIN
+}
+
+enum VerificationType {
+  EMAIL
+  PHONE
+}
+
+// ─── User ─────────────────────────────────────────────────────
 
 model User {
-  id             Int       @id @default(autoincrement())
-  email          String    @unique
-  username       String    @unique
-  passwordHash   String
-  name           String
-  phone          String?
-  role           UserRole  @default(PATIENT)
-  emailVerified  Boolean   @default(false)
-  phoneVerified  Boolean   @default(false)
-  createdAt      DateTime  @default(now())
-  updatedAt      temporal.updatedAt()
+  id            Int      @id @default(autoincrement())
+  email         String   @unique
+  username      String   @unique
+  passwordHash  String
+  name          String
+  phone         String?
+  role          UserRole @default(PATIENT)
+  emailVerified Boolean  @default(false)
+  phoneVerified Boolean  @default(false)
+  createdAt     temporal.createdAt()
+  updatedAt     temporal.updatedAt()
 
-  appointments  Appointment[]
-  consultations Consultation[]
-  verifications Verification[]
-  posts         Post[]
-  comments      Comment[]
-  reactions     Reaction[]
-  ratings       Rating[]
-  delayReports  DelayReport[]
-  announcements Announcement[]
+  appointments     Appointment[]
+  posts            Post[]
+  comments         Comment[]
+  reactions        Reaction[]
+  ratings          Rating[]
+  consultations    Consultation[]
+  delayReports     DelayReport[]
+  announcements    Announcement[]
+  verifications    Verification[]
+  staffAssignments StaffAssignment[]
 }
 
-model Verification {
-  id        Int              @id @default(autoincrement())
-  userId    Int
-  type      VerificationType
-  codeHash  String
-  expiresAt DateTime
-  verified  Boolean          @default(false)
-  attempts  Int              @default(0)
-  createdAt DateTime         @default(now())
-
-  user User @relation(fields: [userId], references: [id])
-}
-
-// -------------------------
-// CLINIC
-// -------------------------
+// ─── Clinic ───────────────────────────────────────────────────
 
 model Clinic {
   id           Int      @id @default(autoincrement())
@@ -127,45 +106,58 @@ model Clinic {
   notes        String?
   rating       Float?
   ratingCount  Int?
-  createdAt    DateTime @default(now())
+  createdAt    temporal.createdAt()
   updatedAt    temporal.updatedAt()
 
-  doctors      Doctor[]
-  appointments Appointment[]
-  announcements Announcement[]
+  doctors          Doctor[]
+  appointments     Appointment[]
+  announcements    Announcement[]
+  staffAssignments StaffAssignment[]
 }
 
-// -------------------------
-// DOCTOR
-// -------------------------
+// ─── Doctor ───────────────────────────────────────────────────
 
 model Doctor {
-  id               Int       @id @default(autoincrement())
-  name             String
-  specialization   String?
-  phone            String?
-  roomNumber       String?
-  clinicId         Int
-  experienceYears  Int?
-  education        String?
-  designation      String?
-  visitingDays     String?
-  offDay           String?
-  serviceCharge    Int       @default(0)
-  feeNote          String?
-  visitStartMinute Int       @default(540)
-  visitEndMinute   Int       @default(1020)
-  createdAt        DateTime  @default(now())
-  updatedAt        temporal.updatedAt()
+  id                   Int      @id @default(autoincrement())
+  clinicId             Int
+  name                 String
+  specialization       String?
+  phone                String?
+  roomNumber           String?
+  experienceYears      Int?
+  education            String?
+  designation          String?
+  visitingDays         String?
+  offDay               String?
+  serviceCharge        Int      @default(0)
+  feeNote              String?
+  visitStartMinute     Int      @default(540)
+  visitEndMinute       Int      @default(1020)
+  walkInPaddingMinutes Int      @default(12)
+  createdAt            temporal.createdAt()
+  updatedAt            temporal.updatedAt()
 
-  clinic        Clinic         @relation(fields: [clinicId], references: [id])
-  appointments  Appointment[]
-  consultations Consultation[]
+  clinic           Clinic            @relation(fields: [clinicId], references: [id])
+  appointments     Appointment[]
+  consultations    Consultation[]
+  staffAssignments StaffAssignment[]
 }
 
-// -------------------------
-// APPOINTMENT
-// -------------------------
+// ─── StaffAssignment ──────────────────────────────────────────
+
+model StaffAssignment {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  clinicId  Int
+  doctorId  Int?
+  createdAt temporal.createdAt()
+
+  user   User    @relation(fields: [userId],   references: [id])
+  clinic Clinic  @relation(fields: [clinicId], references: [id])
+  doctor Doctor? @relation(fields: [doctorId], references: [id])
+}
+
+// ─── Appointment ──────────────────────────────────────────────
 
 model Appointment {
   id              Int               @id @default(autoincrement())
@@ -175,12 +167,13 @@ model Appointment {
   appointmentDate DateTime
   tokenNumber     Int
   status          AppointmentStatus @default(BOOKED)
-  createdAt       DateTime          @default(now())
+  isWalkIn        Boolean           @default(false)
+  createdAt       temporal.createdAt()
   updatedAt       temporal.updatedAt()
 
   patient      User          @relation(fields: [patientId], references: [id])
-  doctor       Doctor        @relation(fields: [doctorId], references: [id])
-  clinic       Clinic        @relation(fields: [clinicId], references: [id])
+  doctor       Doctor        @relation(fields: [doctorId],  references: [id])
+  clinic       Clinic        @relation(fields: [clinicId],  references: [id])
   queueEntry   QueueEntry?
   consultation Consultation?
   delayReports DelayReport[]
@@ -188,9 +181,7 @@ model Appointment {
   @@unique([doctorId, appointmentDate, tokenNumber])
 }
 
-// -------------------------
-// QUEUE ENTRY
-// -------------------------
+// ─── QueueEntry ───────────────────────────────────────────────
 
 model QueueEntry {
   id            Int         @id @default(autoincrement())
@@ -201,17 +192,15 @@ model QueueEntry {
   calledAt      DateTime?
   startedAt     DateTime?
   completedAt   DateTime?
-  createdAt     DateTime    @default(now())
+  createdAt     temporal.createdAt()
   updatedAt     temporal.updatedAt()
 
-  appointment Appointment   @relation(fields: [appointmentId], references: [id])
+  appointment Appointment  @relation(fields: [appointmentId], references: [id])
   events      QueueEvent[]
   predictions Prediction[]
 }
 
-// -------------------------
-// QUEUE EVENT
-// -------------------------
+// ─── QueueEvent ───────────────────────────────────────────────
 
 model QueueEvent {
   id           Int            @id @default(autoincrement())
@@ -223,26 +212,22 @@ model QueueEvent {
   queueEntry QueueEntry @relation(fields: [queueEntryId], references: [id])
 }
 
-// -------------------------
-// PREDICTION
-// -------------------------
+// ─── Prediction ───────────────────────────────────────────────
 
 model Prediction {
   id                 Int      @id @default(autoincrement())
   queueEntryId       Int
   predictedMinutes   Int
-  actualMinutes      Int?
   confidence         Float
-  userAccuracyRating Int?
   predictedAt        DateTime @default(now())
+  actualMinutes      Int?
   actualAt           DateTime?
+  userAccuracyRating Int?
 
   queueEntry QueueEntry @relation(fields: [queueEntryId], references: [id])
 }
 
-// -------------------------
-// DELAY REPORT
-// -------------------------
+// ─── DelayReport ──────────────────────────────────────────────
 
 model DelayReport {
   id            Int               @id @default(autoincrement())
@@ -251,15 +236,13 @@ model DelayReport {
   delayMinutes  Int
   reason        String?
   status        DelayReportStatus @default(PENDING)
-  createdAt     DateTime          @default(now())
+  createdAt     temporal.createdAt()
 
   appointment Appointment @relation(fields: [appointmentId], references: [id])
-  reportedBy  User        @relation(fields: [reportedById], references: [id])
+  reportedBy  User        @relation(fields: [reportedById],  references: [id])
 }
 
-// -------------------------
-// CONSULTATION
-// -------------------------
+// ─── Consultation ─────────────────────────────────────────────
 
 model Consultation {
   id            Int                @id @default(autoincrement())
@@ -267,26 +250,39 @@ model Consultation {
   patientId     Int
   doctorId      Int
   status        ConsultationStatus @default(IN_PROGRESS)
+  notes         String?
   startedAt     DateTime?
   completedAt   DateTime?
-  notes         String?
-  createdAt     DateTime           @default(now())
+  createdAt     temporal.createdAt()
   updatedAt     temporal.updatedAt()
 
   appointment Appointment @relation(fields: [appointmentId], references: [id])
-  patient     User        @relation(fields: [patientId], references: [id])
-  doctor      Doctor      @relation(fields: [doctorId], references: [id])
+  patient     User        @relation(fields: [patientId],     references: [id])
+  doctor      Doctor      @relation(fields: [doctorId],      references: [id])
 }
 
-// -------------------------
-// COMMUNITY
-// -------------------------
+// ─── Announcement ─────────────────────────────────────────────
+
+model Announcement {
+  id          Int       @id @default(autoincrement())
+  clinicId    Int
+  authorId    Int
+  message     String
+  severity    String    @default("INFO")
+  activeUntil DateTime?
+  createdAt   temporal.createdAt()
+
+  clinic Clinic @relation(fields: [clinicId], references: [id])
+  author User   @relation(fields: [authorId], references: [id])
+}
+
+// ─── Community: Post / Comment / Reaction / Rating ────────────
 
 model Post {
   id        Int      @id @default(autoincrement())
   authorId  Int
   content   String
-  createdAt DateTime @default(now())
+  createdAt temporal.createdAt()
   updatedAt temporal.updatedAt()
 
   author    User       @relation(fields: [authorId], references: [id])
@@ -300,10 +296,10 @@ model Comment {
   postId    Int
   authorId  Int
   content   String
-  createdAt DateTime @default(now())
+  createdAt temporal.createdAt()
   updatedAt temporal.updatedAt()
 
-  post      Post       @relation(fields: [postId], references: [id])
+  post      Post       @relation(fields: [postId],   references: [id])
   author    User       @relation(fields: [authorId], references: [id])
   reactions Reaction[]
 }
@@ -314,10 +310,10 @@ model Reaction {
   postId    Int?
   commentId Int?
   type      ReactionType
-  createdAt DateTime     @default(now())
+  createdAt temporal.createdAt()
 
-  user    User     @relation(fields: [userId], references: [id])
-  post    Post?    @relation(fields: [postId], references: [id])
+  user    User     @relation(fields: [userId],    references: [id])
+  post    Post?    @relation(fields: [postId],    references: [id])
   comment Comment? @relation(fields: [commentId], references: [id])
 }
 
@@ -326,7 +322,7 @@ model Rating {
   userId    Int
   postId    Int
   score     Int
-  createdAt DateTime @default(now())
+  createdAt temporal.createdAt()
   updatedAt temporal.updatedAt()
 
   user User @relation(fields: [userId], references: [id])
@@ -335,25 +331,28 @@ model Rating {
   @@unique([userId, postId])
 }
 
+// ─── Media ────────────────────────────────────────────────────
+
 model Media {
   id         Int      @id @default(autoincrement())
-  targetId   Int
   targetType String
+  targetId   Int
   url        String
   type       String
-  createdAt  DateTime @default(now())
+  createdAt  temporal.createdAt()
 }
 
-model Announcement {
-  id          Int      @id @default(autoincrement())
-  clinicId    Int
-  authorId    Int
-  message     String
-  severity    String   @default("INFO")
-  activeUntil DateTime?
-  createdAt   DateTime @default(now())
+// ─── Verification ─────────────────────────────────────────────
 
-  clinic Clinic @relation(fields: [clinicId], references: [id])
-  author User   @relation(fields: [authorId], references: [id])
+model Verification {
+  id        Int              @id @default(autoincrement())
+  userId    Int
+  type      VerificationType
+  codeHash  String
+  expiresAt DateTime
+  verified  Boolean          @default(false)
+  attempts  Int              @default(0)
+  createdAt temporal.createdAt()
+
+  user User @relation(fields: [userId], references: [id])
 }
-

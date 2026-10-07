@@ -1,4 +1,4 @@
-const ORS_API_KEY = "eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6IjAzZWFjYWNhM2MxYTQyN2E5NGY4YTEwNDI4NzA5NWQ1IiwiaCI6Im11cm11cjY0In0=";
+const ORS_API_KEY = process.env.EXPO_PUBLIC_ORS_KEY ?? "";
 
 export type RouteResult = {
   distanceKm: number;

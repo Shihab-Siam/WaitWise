@@ -26,6 +26,13 @@ type StaffQueue = {
   stats: { total: number; completed: number; serving: number | null; waiting: number; booked: number };
 };
 
+type Assignment = {
+  doctorId: number;
+  clinicId: number;
+  doctorName: string | null;
+  clinicName: string | null;
+};
+
 function formatDelay(sec: number): string {
   if (sec <= 0) return "Now";
   const h = Math.floor(sec / 3600);
@@ -41,6 +48,8 @@ export default function StaffHomeScreen({
   onOpenAnnouncements: () => void;
 }) {
   const [user, setUser] = useState<StoredUser | null>(null);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [doctorId, setDoctorId] = useState<number | null>(null);
   const [queue, setQueue] = useState<StaffQueue | null>(null);
   const [loading, setLoading] = useState(true);
   const [paused, setPaused] = useState(false);
@@ -49,9 +58,27 @@ export default function StaffHomeScreen({
   const [walkInPhone, setWalkInPhone] = useState("");
   const [delayModal, setDelayModal] = useState(false);
   const [delayMins, setDelayMins] = useState("30");
-  const doctorId = 25; // change to real id
 
+  // 1) Load the current staff user's assignments
+  useEffect(() => {
+    (async () => {
+      setUser(await getUser());
+      try {
+        const { data } = await api.get("/api/staff/me/assignments");
+        const list: Assignment[] = data.assignments ?? [];
+        setAssignments(list);
+        if (list.length > 0) setDoctorId(list[0].doctorId);
+        else setLoading(false);
+      } catch (err: any) {
+        console.log("[staff] assignments error", err?.response?.data || err.message);
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  // 2) Load queue for the selected doctor
   const load = useCallback(async () => {
+    if (!doctorId) return;
     try {
       const [{ data: q }, { data: p }] = await Promise.all([
         api.get(`/api/staff/queue-v2?doctorId=${doctorId}`),
@@ -59,30 +86,55 @@ export default function StaffHomeScreen({
       ]);
       setQueue(q);
       setPaused(p.paused);
-    } catch {}
-    finally { setLoading(false); }
-  }, []);
+    } catch (err: any) {
+      console.log("[staff] queue load error", err?.response?.status, err?.response?.data);
+    } finally {
+      setLoading(false);
+    }
+  }, [doctorId]);
 
   useEffect(() => {
-    (async () => { setUser(await getUser()); await load(); })();
-  }, [load]);
+    if (doctorId) load();
+  }, [doctorId, load]);
 
   useEffect(() => {
+    if (!doctorId) return;
     const t = setInterval(load, 5000);
     return () => clearInterval(t);
-  }, [load]);
+  }, [doctorId, load]);
 
   async function post(url: string, body?: any) {
     try {
       await api.post(url, body ?? {});
       await load();
     } catch (err: any) {
+      console.log("action error", err?.response?.status, err?.response?.data);
       Alert.alert("Action failed", err?.response?.data?.error || err.message);
     }
   }
 
+  async function callNext() {
+    if (!doctorId) return;
+    await post(`/api/staff/queue/call-next?doctorId=${doctorId}`);
+  }
+
+  async function completeOnly(appointmentId: number) {
+    if (!doctorId) return;
+    await post(`/api/staff/queue/complete?doctorId=${doctorId}`, { appointmentId });
+  }
+
+  async function skipToken(appointmentId: number) {
+    if (!doctorId) return;
+    await post(`/api/staff/queue/skip?doctorId=${doctorId}`, { appointmentId });
+  }
+
+  async function callSpecific(tokenNumber: number) {
+    if (!doctorId) return;
+    await post(`/api/staff/call-specific`, { doctorId, tokenNumber });
+  }
+
   async function submitWalkIn() {
-    if (!walkInName.trim()) return;
+    if (!walkInName.trim() || !doctorId) return;
     await post("/api/staff/walk-in", {
       doctorId,
       patientName: walkInName.trim(),
@@ -95,7 +147,7 @@ export default function StaffHomeScreen({
 
   async function submitDelay() {
     const mins = Number(delayMins);
-    if (!mins || !queue?.tokens[0]) return;
+    if (!mins || !queue?.tokens[0] || !doctorId) return;
     await post("/api/staff/report-delay", {
       appointmentId: queue.tokens[0].appointmentId,
       delayMinutes: mins,
@@ -107,7 +159,33 @@ export default function StaffHomeScreen({
   const serving = queue?.tokens.find((t) => t.liveStatus === "SERVING");
   const next = queue?.tokens.find((t) => ["WAITING", "CHECKED_IN"].includes(t.liveStatus));
 
-  if (loading) return <View style={{ flex: 1, justifyContent: "center" }}><ActivityIndicator /></View>;
+  if (loading) {
+    return (
+      <View style={{ flex: 1, justifyContent: "center" }}>
+        <ActivityIndicator />
+      </View>
+    );
+  }
+
+  if (!doctorId) {
+    return (
+      <View style={{ flex: 1, justifyContent: "center", padding: 24 }}>
+        <Text style={{ fontSize: 18, fontWeight: "700", marginBottom: 8 }}>
+          No assignment yet
+        </Text>
+        <Text style={{ color: "#6B7280", marginBottom: 24 }}>
+          This staff account is not assigned to any doctor. Ask the clinic admin
+          to assign you, or seed a StaffAssignment.
+        </Text>
+        <Pressable
+          onPress={onLogout}
+          style={{ padding: 14, borderRadius: 8, backgroundColor: "#DC2626", alignItems: "center" }}
+        >
+          <Text style={{ color: "white", fontWeight: "700" }}>Sign out</Text>
+        </Pressable>
+      </View>
+    );
+  }
 
   return (
     <>
@@ -122,7 +200,6 @@ export default function StaffHomeScreen({
         </View>
 
         <View style={{ padding: 16 }}>
-          {/* Now serving */}
           <View style={{ backgroundColor: "white", padding: 20, borderRadius: 16, marginBottom: 16, alignItems: "center" }}>
             <Text style={{ fontSize: 12, color: "#6B7280", textTransform: "uppercase" }}>Now Serving</Text>
             {serving ? (
@@ -140,29 +217,32 @@ export default function StaffHomeScreen({
             )}
           </View>
 
-          {/* Primary actions */}
           <Text style={{ fontWeight: "700", marginBottom: 8, color: "#374151" }}>ACTIONS</Text>
 
           <Pressable
-            onPress={() => post("/api/staff/queue/call-next")}
+            onPress={callNext}
             style={{ backgroundColor: "#16A34A", padding: 16, borderRadius: 12, alignItems: "center", marginBottom: 8 }}
           >
             <Text style={{ color: "white", fontWeight: "700", fontSize: 16 }}>✅ Complete & Call Next</Text>
           </Pressable>
 
-          <Pressable
-            onPress={() => post("/api/staff/queue/complete")}
-            style={{ backgroundColor: "white", borderWidth: 1, borderColor: "#E5E7EB", padding: 14, borderRadius: 12, alignItems: "center", marginBottom: 8 }}
-          >
-            <Text style={{ color: "#374151", fontWeight: "600" }}>Complete Only</Text>
-          </Pressable>
+          {serving && (
+            <Pressable
+              onPress={() => completeOnly(serving.appointmentId)}
+              style={{ backgroundColor: "white", borderWidth: 1, borderColor: "#E5E7EB", padding: 14, borderRadius: 12, alignItems: "center", marginBottom: 8 }}
+            >
+              <Text style={{ color: "#374151", fontWeight: "600" }}>Complete Only</Text>
+            </Pressable>
+          )}
 
-          <Pressable
-            onPress={() => post("/api/staff/queue/skip")}
-            style={{ backgroundColor: "white", borderWidth: 1, borderColor: "#FCA5A5", padding: 14, borderRadius: 12, alignItems: "center", marginBottom: 8 }}
-          >
-            <Text style={{ color: "#DC2626", fontWeight: "600" }}>Skip / No-Show</Text>
-          </Pressable>
+          {serving && (
+            <Pressable
+              onPress={() => skipToken(serving.appointmentId)}
+              style={{ backgroundColor: "white", borderWidth: 1, borderColor: "#FCA5A5", padding: 14, borderRadius: 12, alignItems: "center", marginBottom: 8 }}
+            >
+              <Text style={{ color: "#DC2626", fontWeight: "600" }}>Skip / No-Show</Text>
+            </Pressable>
+          )}
 
           <View style={{ flexDirection: "row", gap: 8, marginBottom: 8 }}>
             <Pressable
@@ -186,20 +266,13 @@ export default function StaffHomeScreen({
             <Text style={{ color: "white", fontWeight: "700" }}>+ Add Walk-in Patient</Text>
           </Pressable>
 
-	<Pressable
-	  onPress={onOpenAnnouncements}
-	  style={{
-	    backgroundColor: "#7C3AED",
-	    padding: 14,
-	    borderRadius: 12,
-	    alignItems: "center",
-	    marginBottom: 20,
-	  }}
-	>
-	  <Text style={{ color: "white", fontWeight: "700" }}>📢 Manage Announcements</Text>
-	</Pressable>
+          <Pressable
+            onPress={onOpenAnnouncements}
+            style={{ backgroundColor: "#7C3AED", padding: 14, borderRadius: 12, alignItems: "center", marginBottom: 20 }}
+          >
+            <Text style={{ color: "white", fontWeight: "700" }}>📢 Manage Announcements</Text>
+          </Pressable>
 
-          {/* Stats */}
           {queue && (
             <View style={{ flexDirection: "row", gap: 8, marginBottom: 16 }}>
               <View style={{ flex: 1, backgroundColor: "white", padding: 12, borderRadius: 10, alignItems: "center" }}>
@@ -213,7 +286,6 @@ export default function StaffHomeScreen({
             </View>
           )}
 
-          {/* Token list */}
           <Text style={{ fontWeight: "700", marginBottom: 8 }}>Today's Queue ({queue?.tokens.length ?? 0})</Text>
           {queue?.tokens.map((t) => {
             const isServing = t.liveStatus === "SERVING";
@@ -221,7 +293,7 @@ export default function StaffHomeScreen({
             return (
               <Pressable
                 key={t.appointmentId}
-                onPress={() => post("/api/staff/call-specific", { doctorId, tokenNumber: t.tokenNumber })}
+                onPress={() => callSpecific(t.tokenNumber)}
                 style={{
                   backgroundColor: isServing ? "#DBEAFE" : "white",
                   padding: 14,
@@ -255,16 +327,15 @@ export default function StaffHomeScreen({
             );
           })}
 
-	<Pressable
-	  onPress={onLogout}
-	  style={{ marginTop: 24, paddingVertical: 16, paddingBottom: 40, alignItems: "center" }}
-	>
-	  <Text style={{ color: "#DC2626", fontWeight: "600" }}>Sign out</Text>
-	</Pressable>
+          <Pressable
+            onPress={onLogout}
+            style={{ marginTop: 24, paddingVertical: 16, paddingBottom: 40, alignItems: "center" }}
+          >
+            <Text style={{ color: "#DC2626", fontWeight: "600" }}>Sign out</Text>
+          </Pressable>
         </View>
       </ScrollView>
 
-      {/* Walk-in modal */}
       <Modal visible={walkInModal} transparent animationType="slide">
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.5)" }}>
           <View style={{ backgroundColor: "white", padding: 24, borderTopLeftRadius: 20, borderTopRightRadius: 20 }}>
@@ -285,7 +356,6 @@ export default function StaffHomeScreen({
         </KeyboardAvoidingView>
       </Modal>
 
-      {/* Delay modal */}
       <Modal visible={delayModal} transparent animationType="slide">
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.5)" }}>
           <View style={{ backgroundColor: "white", padding: 24, borderTopLeftRadius: 20, borderTopRightRadius: 20 }}>

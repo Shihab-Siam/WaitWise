@@ -19,10 +19,10 @@ async function seedDemo() {
     process.exit(1);
   }
 
-  const now = new Date();
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const todayMs = today.getTime();
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  const todayStartMs = todayStart.getTime();
+  const todayMs = todayStartMs;
 
   // Delete today's existing appointments
   const allAppts = await db.orm.public.Appointment.all();
@@ -42,8 +42,10 @@ async function seedDemo() {
   const PATIENTS_PER_DOCTOR = 5;
 
   for (const doctor of doctors) {
-// Always schedule from now + 30 min, ignore doctor's visiting window
-      const baseMs = now.getTime() + 30 * 60 * 1000;
+    // Schedule inside the doctor's visiting window for TODAY.
+    // visitStartMinute = minutes from midnight (e.g. 1080 = 6:00 PM).
+    const startMinute = doctor.visitStartMinute ?? 540;
+    const baseMs = todayStartMs + startMinute * 60 * 1000;
 
     for (let i = 0; i < PATIENTS_PER_DOCTOR; i++) {
       const patient = patients[i % patients.length];
@@ -60,8 +62,8 @@ async function seedDemo() {
     }
   }
 
-  console.log(`✅ Seeded 5 appointments for ${doctors.length} doctors`);
-  console.log(`   First appointment: 30 min from now, then every 15 min`);
+  console.log(`✅ Seeded ${PATIENTS_PER_DOCTOR} appointments for ${doctors.length} doctors`);
+  console.log(`   First appointment: inside each doctor's visit window for today`);
   process.exit(0);
 }
 

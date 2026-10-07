@@ -1,19 +1,24 @@
+
+import { useEffect, useState } from "react";
+import { View, Text, Pressable, ActivityIndicator } from "react-native";
+import { api } from "../api/client";
+
+// Lazy-load native maps — not available in Expo Go
 let MapView: any = null;
 let Marker: any = null;
 let Polyline: any = null;
+let UrlTile: any = null;
+let PROVIDER_GOOGLE: any = null;
 try {
   const maps = require("react-native-maps");
   MapView = maps.default;
   Marker = maps.Marker;
   Polyline = maps.Polyline;
+  UrlTile = maps.UrlTile;
+  PROVIDER_GOOGLE = maps.PROVIDER_GOOGLE;
 } catch {
-  // maps not available — running in Expo Go
+  // Expo Go — native maps unavailable
 }
-
-import { useEffect, useState } from "react";
-import { View, Text, Pressable, ActivityIndicator } from "react-native";
-import MapView, { Marker, UrlTile } from "react-native-maps";
-import { api } from "../api/client";
 
 type ClinicPin = {
   id: number;
@@ -60,16 +65,43 @@ export default function ClinicMapScreen({
 
 if (!MapView) {
   return (
-    <View style={{ flex: 1, justifyContent: "center", padding: 24, backgroundColor: "#F9FAFB" }}>
-      <Text style={{ fontSize: 18, fontWeight: "700", marginBottom: 8 }}>
-        Map unavailable in Expo Go
-      </Text>
-      <Text style={{ color: "#6B7280", marginBottom: 24 }}>
-        Native maps require a development build. Use the APK for the full map experience.
-      </Text>
-      <Pressable onPress={onBack} style={{ padding: 14, backgroundColor: "#2563EB", borderRadius: 8, alignItems: "center" }}>
-        <Text style={{ color: "white", fontWeight: "700" }}>Go back</Text>
-      </Pressable>
+    <View style={{ flex: 1, backgroundColor: "#F9FAFB" }}>
+      <View style={{ paddingTop: 50, paddingHorizontal: 16, paddingBottom: 16 }}>
+        <Pressable onPress={onBack} style={{ marginBottom: 12 }}>
+          <Text style={{ color: "#2563EB", fontWeight: "600" }}>← Back</Text>
+        </Pressable>
+        <Text style={{ fontSize: 22, fontWeight: "700" }}>Clinic Location</Text>
+      </View>
+
+      <View style={{ flex: 1, justifyContent: "center", padding: 24 }}>
+        <Text style={{ fontSize: 40, textAlign: "center", marginBottom: 12 }}>🗺️</Text>
+        <Text style={{ fontSize: 18, fontWeight: "700", textAlign: "center", marginBottom: 8 }}>
+          Map requires a development build
+        </Text>
+        <Text style={{ color: "#6B7280", textAlign: "center", marginBottom: 24 }}>
+          Native maps aren't bundled inside Expo Go. Distance, directions, and ETA
+          still work — build the APK to see the map itself.
+        </Text>
+
+        {clinic?.address && (
+          <View style={{ backgroundColor: "white", padding: 16, borderRadius: 12, marginBottom: 12 }}>
+            <Text style={{ fontSize: 12, color: "#6B7280", marginBottom: 4 }}>ADDRESS</Text>
+            <Text style={{ fontSize: 14, color: "#374151" }}>{clinic.address}</Text>
+          </View>
+        )}
+
+        {route && (
+          <View style={{ backgroundColor: "white", padding: 16, borderRadius: 12 }}>
+            <Text style={{ fontSize: 12, color: "#6B7280", marginBottom: 4 }}>ROUTE</Text>
+            <Text style={{ fontSize: 20, fontWeight: "700", color: "#2563EB" }}>
+              {route.distanceKm.toFixed(1)} km · {route.durationMin} min
+            </Text>
+            <Text style={{ fontSize: 12, color: "#9CA3AF", marginTop: 4 }}>
+              Driving, adjusted for local traffic
+            </Text>
+          </View>
+        )}
+      </View>
     </View>
   );
 }

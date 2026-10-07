@@ -5,6 +5,7 @@ import { login } from "../api/auth";
 export default function LoginScreen({
   onLogin,
   onGoSignup,
+  onForgotPassword,
 }: {
   onLogin: (role: string) => void;
   onGoSignup: () => void;

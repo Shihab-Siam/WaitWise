@@ -8,6 +8,8 @@ import {
   checkUsernameSchema,
   otpRequestSchema,
   otpConfirmSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
 } from "../utils/validation.ts";
 
 export async function register(req: Request, res: Response, next: NextFunction) {
@@ -25,6 +27,30 @@ export async function login(req: Request, res: Response, next: NextFunction) {
     const parsed = loginSchema.parse(req.body);
     const result = await authService.loginUser(parsed);
     res.json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function forgotPassword(req: Request, res: Response, next: NextFunction) {
+  try {
+    const parsed = forgotPasswordSchema.parse(req.body);
+    await verificationService.requestPasswordReset(parsed.email);
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function resetPassword(req: Request, res: Response, next: NextFunction) {
+  try {
+    const parsed = resetPasswordSchema.parse(req.body);
+    await verificationService.confirmPasswordReset(
+      parsed.email,
+      parsed.code,
+      parsed.newPassword
+    );
+    res.json({ ok: true });
   } catch (err) {
     next(err);
   }

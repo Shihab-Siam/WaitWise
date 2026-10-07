@@ -8,6 +8,7 @@ export default function LoginScreen({
 }: {
   onLogin: (role: string) => void;
   onGoSignup: () => void;
+  onForgotPassword: () => void
 }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -89,6 +90,13 @@ export default function LoginScreen({
           <Text style={{ color: "white", fontWeight: "600" }}>Sign in</Text>
         )}
       </Pressable>
+
+	<Pressable
+	  onPress={onForgotPassword}
+	  style={{ marginTop: 12, alignItems: "center" }}
+	>
+	  <Text style={{ color: "#6B7280", fontSize: 13 }}>Forgot password?</Text>
+	</Pressable>
 
       <Pressable
         onPress={onGoSignup}

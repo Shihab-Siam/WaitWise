@@ -38,14 +38,16 @@ async function seedDemo() {
   }
   console.log(`Deleted ${todays.length} old demo appointments`);
 
-  const GAP_MS = 15 * 60 * 1000; // 15 min between patients
+  const GAP_MS = 12 * 60 * 1000;              // 12 min between patients
   const PATIENTS_PER_DOCTOR = 5;
+  const NOW = Date.now();
 
   for (const doctor of doctors) {
-    // Schedule inside the doctor's visiting window for TODAY.
-    // visitStartMinute = minutes from midnight (e.g. 1080 = 6:00 PM).
-    const startMinute = doctor.visitStartMinute ?? 540;
-    const baseMs = todayStartMs + startMinute * 60 * 1000;
+    // Schedule relative to NOW, but not before the doctor's visit window.
+    // If the window already started today, use now + 15 min.
+    // If the window is in the future, use the window start.
+    const windowStartMs = todayStartMs + (doctor.visitStartMinute ?? 540) * 60 * 1000;
+    const baseMs = Math.max(windowStartMs, NOW + 15 * 60 * 1000);
 
     for (let i = 0; i < PATIENTS_PER_DOCTOR; i++) {
       const patient = patients[i % patients.length];
@@ -59,6 +61,26 @@ async function seedDemo() {
         tokenNumber: i + 1,
         status: "BOOKED",
       });
+    }
+  }
+
+  // Mark the first appointment for each doctor as IN_PROGRESS,
+  // so the staff dashboard shows an active queue.
+  for (const doctor of doctors) {
+    const all = await db.orm.public.Appointment.where({ doctorId: doctor.id }).all();
+    const today = all
+      .filter((a) => {
+        const ms = (a.appointmentDate as any).epochMilliseconds;
+        const d = new Date(ms);
+        d.setHours(0, 0, 0, 0);
+        return d.getTime() === todayStartMs;
+      })
+      .sort((a, b) => a.tokenNumber - b.tokenNumber);
+
+    if (today[0]) {
+      await db.orm.public.Appointment
+        .where({ id: today[0].id })
+        .update({ status: "IN_PROGRESS" });
     }
   }
 

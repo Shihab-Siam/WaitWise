@@ -20,6 +20,7 @@ import StaffAnnouncementsScreen from "./src/screens/StaffAnnouncementsScreen";
 import ClinicMapScreen from "./src/screens/ClinicMapScreen";
 import ClinicLocationScreen from "./src/screens/ClinicLocationScreen";
 import AiAssistantScreen from "./src/screens/AiAssistantScreen";
+import ForgotPasswordScreen from "./src/screens/ForgotPasswordScreen";
 import { getToken, getUser, clearToken } from "./src/store/auth";
 
 const Stack = createNativeStackNavigator();
@@ -57,9 +58,20 @@ export default function App() {
                   <LoginScreen
                     onLogin={(r: string) => setRole(r)}
                     onGoSignup={() => navigation.navigate("Signup" as never)}
+		    onForgotPassword={() => navigation.navigate("ForgotPassword" as never)}
                   />
                 )}
               </Stack.Screen>
+
+		<Stack.Screen name="ForgotPassword">
+		  {({ navigation }) => (
+		    <ForgotPasswordScreen
+		      onBack={() => navigation.goBack()}
+		      onDone={() => navigation.navigate("Login" as never)}
+		    />
+		  )}
+		</Stack.Screen>
+
               <Stack.Screen name="Signup">
                 {({ navigation }) => (
                   <SignupScreen

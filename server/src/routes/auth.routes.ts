@@ -11,5 +11,7 @@ router.get("/check-username", authController.checkUsername);
 router.get("/me", requireAuth, authController.me);
 router.post("/otp/request", requireAuth, authController.requestOtp);
 router.post("/otp/confirm", requireAuth, authController.confirmOtp);
+router.post("/forgot-password", authController.forgotPassword);
+router.post("/reset-password", authController.resetPassword);
 
 export default router;

@@ -2,8 +2,17 @@ import 'temporal-polyfill/full/global';
 import "dotenv/config";
 import { db } from "../prisma/db.ts";
 
+// Helper: minutes from midnight → "HH:MM" for log readability
+function hm(m: number): string {
+  const h = Math.floor(m / 60);
+  const mm = (m % 60).toString().padStart(2, "0");
+  const ampm = h < 12 ? "AM" : "PM";
+  const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
+  return `${h12}:${mm} ${ampm}`;
+}
+
 async function seed() {
-  console.log("Seeding Chittagong clinics + 15 doctors from Excel...");
+  console.log("Seeding Chittagong clinics + 15 doctors (dual shift)...");
 
   const existing = await db.orm.public.Clinic.all();
   if (existing.length > 0) {
@@ -13,48 +22,49 @@ async function seed() {
 
   // ── 3 Real Clinics (Chittagong) ──
   const popular = await db.orm.public.Clinic.create({
-  name: "Popular Diagnostic Centre Ltd. (Chattogram Branch)",
-  address: "20/B K. B. Fazlul Kader Road, Panchlaish, Chattogram",
-  phone: "+8809666787810",
-  latitude: 22.36091,
-  longitude: 91.83177,
-  category: "Diagnostic Center",
-  area: "Panchlaish",
-  generalHours: "07:00 AM - 11:00 PM",
-  notes: "Diagnostic & consultation services",
-  rating: 3.6,
-  ratingCount: 248,
-});
+    name: "Popular Diagnostic Centre Ltd. (Chattogram Branch)",
+    address: "20/B K. B. Fazlul Kader Road, Panchlaish, Chattogram",
+    phone: "+8809666787810",
+    latitude: 22.36091,
+    longitude: 91.83177,
+    category: "Diagnostic Center",
+    area: "Panchlaish",
+    generalHours: "07:00 AM - 11:00 PM",
+    notes: "Diagnostic & consultation services",
+    rating: 3.6,
+    ratingCount: 248,
+  });
 
-const ibnsina = await db.orm.public.Clinic.create({
-  name: "Ibn Sina Diagnostic & Consultation Center, Chattogram",
-  address: "H#12/A, Road#02, Katalganj R/A, Panchlaish, Chattogram",
-  phone: "+8809610009622",
-  latitude: 22.36329,
-  longitude: 91.83577,
-  category: "Diagnostic & Consultation",
-  area: "Panchlaish",
-  generalHours: "07:00 AM - 11:00 PM",
-  notes: "Diagnostic, lab & consultation services",
-  rating: 4.2,
-  ratingCount: 223,
-});
+  const ibnsina = await db.orm.public.Clinic.create({
+    name: "Ibn Sina Diagnostic & Consultation Center, Chattogram",
+    address: "H#12/A, Road#02, Katalganj R/A, Panchlaish, Chattogram",
+    phone: "+8809610009622",
+    latitude: 22.36329,
+    longitude: 91.83577,
+    category: "Diagnostic & Consultation",
+    area: "Panchlaish",
+    generalHours: "07:00 AM - 11:00 PM",
+    notes: "Diagnostic, lab & consultation services",
+    rating: 4.2,
+    ratingCount: 223,
+  });
 
-const cscr = await db.orm.public.Clinic.create({
-  name: "CSCR Hospital & Diagnostic, Chattogram",
-  address: "1675/A, O.R. Nizam Road, Chattogram",
-  phone: "+8801887656565",
-  latitude: 22.35893,
-  longitude: 91.8235,
-  category: "Hospital & Diagnostic",
-  area: "O.R. Nizam Road",
-  generalHours: "24 hours / hospital service",
-  notes: "Hospital, diagnostic & consultation services",
-  rating: 3.4,
-  ratingCount: 472,
-});
+  const cscr = await db.orm.public.Clinic.create({
+    name: "CSCR Hospital & Diagnostic, Chattogram",
+    address: "1675/A, O.R. Nizam Road, Chattogram",
+    phone: "+8801887656565",
+    latitude: 22.35893,
+    longitude: 91.8235,
+    category: "Hospital & Diagnostic",
+    area: "O.R. Nizam Road",
+    generalHours: "24 hours / hospital service",
+    notes: "Hospital, diagnostic & consultation services",
+    rating: 3.4,
+    ratingCount: 472,
+  });
 
   // ── POPULAR DIAGNOSTIC — 5 doctors ──
+
   await db.orm.public.Doctor.create({
     name: "Prof. Dr. S. M. Ali Haider",
     specialization: "Gastroenterology",
@@ -68,9 +78,11 @@ const cscr = await db.orm.public.Clinic.create({
     offDay: "Friday",
     serviceCharge: 1200,
     feeNote: "First consultation; follow-up/report fees may differ",
-    visitStartMinute: 1080,
-    visitEndMinute: 1320,
-  });
+    visitStartMinute: 540,     // 09:00
+    visitEndMinute: 780,       // 13:00
+    nightStartMinute: 1140,    // 19:00
+    nightEndMinute: 1320,      // 22:00
+  } as any);
 
   await db.orm.public.Doctor.create({
     name: "Prof. Dr. Kanak Kanti Barua",
@@ -85,9 +97,11 @@ const cscr = await db.orm.public.Clinic.create({
     offDay: "Sat-Thu",
     serviceCharge: 1500,
     feeNote: "Confirm at appointment",
-    visitStartMinute: 540,
-    visitEndMinute: 780,
-  });
+    visitStartMinute: 480,     // 08:00
+    visitEndMinute: 660,       // 11:00
+    nightStartMinute: 1200,    // 20:00
+    nightEndMinute: 1380,      // 23:00
+  } as any);
 
   await db.orm.public.Doctor.create({
     name: "Prof. Dr. Md. Saiful Hoque",
@@ -102,9 +116,11 @@ const cscr = await db.orm.public.Clinic.create({
     offDay: "Friday",
     serviceCharge: 1000,
     feeNote: "Confirm at appointment",
-    visitStartMinute: 1140,
-    visitEndMinute: 1290,
-  });
+    visitStartMinute: 600,     // 10:00
+    visitEndMinute: 780,       // 13:00
+    nightStartMinute: 1080,    // 18:00
+    nightEndMinute: 1260,      // 21:00
+  } as any);
 
   await db.orm.public.Doctor.create({
     name: "Dr. Pankaj Kumar Chowdhury",
@@ -119,9 +135,11 @@ const cscr = await db.orm.public.Clinic.create({
     offDay: "Friday",
     serviceCharge: 800,
     feeNote: "Confirm at appointment",
-    visitStartMinute: 1140,
-    visitEndMinute: 1260,
-  });
+    visitStartMinute: 570,     // 09:30
+    visitEndMinute: 750,       // 12:30
+    nightStartMinute: 1170,    // 19:30
+    nightEndMinute: 1350,      // 22:30
+  } as any);
 
   await db.orm.public.Doctor.create({
     name: "Prof. Dr. Anupam Barua",
@@ -136,11 +154,14 @@ const cscr = await db.orm.public.Clinic.create({
     offDay: "Thu-Fri",
     serviceCharge: 1000,
     feeNote: "Confirm at appointment",
-    visitStartMinute: 1140,
-    visitEndMinute: 1230,
-  });
+    visitStartMinute: 510,     // 08:30
+    visitEndMinute: 690,       // 11:30
+    nightStartMinute: 1230,    // 20:30
+    nightEndMinute: 1380,      // 23:00
+  } as any);
 
   // ── IBN SINA — 5 doctors ──
+
   await db.orm.public.Doctor.create({
     name: "Dr. S. M. Muizzul Akbar Chowdhury",
     specialization: "Cardiology & Medicine",
@@ -154,9 +175,11 @@ const cscr = await db.orm.public.Clinic.create({
     offDay: "Mon, Wed & Fri",
     serviceCharge: 1000,
     feeNote: "Confirm with Ibn Sina",
-    visitStartMinute: 990,
-    visitEndMinute: 1260,
-  });
+    visitStartMinute: 540,     // 09:00
+    visitEndMinute: 720,       // 12:00
+    nightStartMinute: 1110,    // 18:30
+    nightEndMinute: 1290,      // 21:30
+  } as any);
 
   await db.orm.public.Doctor.create({
     name: "Dr. Md. Mozaherul Islam",
@@ -167,13 +190,15 @@ const cscr = await db.orm.public.Clinic.create({
     experienceYears: 14,
     education: "MBBS, BCS (Health), AO (Basic), MS (Orthosurgery)",
     designation: "Associate Professor; Chattogram Medical College & Hospital",
-    visitingDays: "5:00 PM-8:00 PM",
+    visitingDays: "Sun, Tue & Thu",
     offDay: "Tue, Thu & Fri",
     serviceCharge: 1000,
     feeNote: "Confirm with Ibn Sina",
-    visitStartMinute: 1020,
-    visitEndMinute: 1200,
-  });
+    visitStartMinute: 660,     // 11:00
+    visitEndMinute: 840,       // 14:00
+    nightStartMinute: 1140,    // 19:00
+    nightEndMinute: 1320,      // 22:00
+  } as any);
 
   await db.orm.public.Doctor.create({
     name: "Dr. Dev Protim Barua",
@@ -184,13 +209,15 @@ const cscr = await db.orm.public.Clinic.create({
     experienceYears: 10,
     education: "MBBS, BCS (Health), MD (Dermatology)",
     designation: "Consultant; Chattogram Medical College Hospital",
-    visitingDays: "Not fully captured",
+    visitingDays: "Sun-Thu",
     offDay: "Friday",
     serviceCharge: 800,
     feeNote: "Confirm with Ibn Sina",
-    visitStartMinute: 1020,
-    visitEndMinute: 1200,
-  });
+    visitStartMinute: 480,     // 08:00
+    visitEndMinute: 660,       // 11:00
+    nightStartMinute: 1080,    // 18:00
+    nightEndMinute: 1230,      // 20:30
+  } as any);
 
   await db.orm.public.Doctor.create({
     name: "Dr. Syeda Shirin Akter",
@@ -205,9 +232,11 @@ const cscr = await db.orm.public.Clinic.create({
     offDay: "Sat, Mon, Wed & Fri",
     serviceCharge: 900,
     feeNote: "Confirm with Ibn Sina",
-    visitStartMinute: 1020,
-    visitEndMinute: 1200,
-  });
+    visitStartMinute: 600,     // 10:00
+    visitEndMinute: 810,       // 13:30
+    nightStartMinute: 1170,    // 19:30
+    nightEndMinute: 1350,      // 22:30
+  } as any);
 
   await db.orm.public.Doctor.create({
     name: "Dr. Marina Arjumand",
@@ -218,15 +247,18 @@ const cscr = await db.orm.public.Clinic.create({
     experienceYears: 11,
     education: "MBBS (Gold Medalist), BCS (Health), MCPS (Medicine), MD (Nephrology)",
     designation: "Consultant; Chattogram Medical College Hospital",
-    visitingDays: "5:00 PM-7:00 PM",
+    visitingDays: "Sun, Tue & Thu",
     offDay: "Sun, Tue, Thu & Fri",
     serviceCharge: 1000,
     feeNote: "Confirm with Ibn Sina",
-    visitStartMinute: 1020,
-    visitEndMinute: 1140,
-  });
+    visitStartMinute: 540,     // 09:00
+    visitEndMinute: 720,       // 12:00
+    nightStartMinute: 1200,    // 20:00
+    nightEndMinute: 1320,      // 22:00
+  } as any);
 
   // ── CSCR — 5 doctors ──
+
   await db.orm.public.Doctor.create({
     name: "Prof. Dr. Md. Hasanuzzaman",
     specialization: "Neurology",
@@ -240,9 +272,11 @@ const cscr = await db.orm.public.Clinic.create({
     offDay: "Thu & Fri",
     serviceCharge: 1200,
     feeNote: "Confirm with CSCR",
-    visitStartMinute: 1080,
-    visitEndMinute: 1320,
-  });
+    visitStartMinute: 510,     // 08:30
+    visitEndMinute: 750,       // 12:30
+    nightStartMinute: 1080,    // 18:00
+    nightEndMinute: 1260,      // 21:00
+  } as any);
 
   await db.orm.public.Doctor.create({
     name: "Dr. Shamim Boksha",
@@ -254,12 +288,14 @@ const cscr = await db.orm.public.Clinic.create({
     education: "MBBS, FCPS (Medicine), MD (Gastroenterology)",
     designation: "Consultant, Gastroenterology; National Hospital, Chittagong",
     visitingDays: "Tue & Wed",
-    offDay: "Other days at CSCR not listed",
+    offDay: "Other days not listed",
     serviceCharge: 1000,
     feeNote: "Confirm with CSCR",
-    visitStartMinute: 840,
-    visitEndMinute: 1200,
-  });
+    visitStartMinute: 630,     // 10:30
+    visitEndMinute: 810,       // 13:30
+    nightStartMinute: 1140,    // 19:00
+    nightEndMinute: 1350,      // 22:30
+  } as any);
 
   await db.orm.public.Doctor.create({
     name: "Prof. Dr. Mohammad Ibrahim Chowdhury",
@@ -274,9 +310,11 @@ const cscr = await db.orm.public.Clinic.create({
     offDay: "Thu & Fri",
     serviceCharge: 1200,
     feeNote: "Confirm with CSCR",
-    visitStartMinute: 1080,
-    visitEndMinute: 1320,
-  });
+    visitStartMinute: 540,     // 09:00
+    visitEndMinute: 780,       // 13:00
+    nightStartMinute: 1200,    // 20:00
+    nightEndMinute: 1380,      // 23:00
+  } as any);
 
   await db.orm.public.Doctor.create({
     name: "Prof. Dr. Sahena Akhtar",
@@ -291,9 +329,11 @@ const cscr = await db.orm.public.Clinic.create({
     offDay: "Friday",
     serviceCharge: 1200,
     feeNote: "Confirm with CSCR",
-    visitStartMinute: 1080,
-    visitEndMinute: 1320,
-  });
+    visitStartMinute: 480,     // 08:00
+    visitEndMinute: 690,       // 11:30
+    nightStartMinute: 1110,    // 18:30
+    nightEndMinute: 1290,      // 21:30
+  } as any);
 
   await db.orm.public.Doctor.create({
     name: "Dr. S. M. Tareq Uddin Ahmed",
@@ -308,9 +348,11 @@ const cscr = await db.orm.public.Clinic.create({
     offDay: "Friday",
     serviceCharge: 900,
     feeNote: "Confirm with CSCR",
-    visitStartMinute: 1080,
-    visitEndMinute: 1320,
-  });
+    visitStartMinute: 600,     // 10:00
+    visitEndMinute: 780,       // 13:00
+    nightStartMinute: 1140,    // 19:00
+    nightEndMinute: 1320,      // 22:00
+  } as any);
 
   // ── Media (video per clinic) ──
   await db.orm.public.Media.create({
@@ -332,7 +374,17 @@ const cscr = await db.orm.public.Clinic.create({
     type: "VIDEO",
   });
 
-  console.log("✅ Seeded 3 clinics, 15 doctors with full details, 3 media");
+  // Print a schedule table so you can eyeball it
+  const all = await db.orm.public.Doctor.all();
+  console.log("\n📅 Doctor schedules (morning / night):");
+  for (const d of all) {
+    console.log(
+      `   ${d.name.padEnd(42)} ${hm((d as any).visitStartMinute)}–${hm((d as any).visitEndMinute)}  |  ` +
+      `${hm((d as any).nightStartMinute ?? 1200)}–${hm((d as any).nightEndMinute ?? 1380)}`
+    );
+  }
+
+  console.log("\n✅ Seeded 3 clinics, 15 doctors (dual shift), 3 media");
   process.exit(0);
 }
 

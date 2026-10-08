@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'65cef7b6406918b30e2e447c7f5b402eee74425bd3d80f53684cd381bb27b598'>;
+  StorageHashBase<'541c157a1289761f563708975e2e977c4ae720762c4f4547e6487db5677d968f'>;
 export type ExecutionHash =
   ExecutionHashBase<'08f37ffb7d87c7cc0ebb2145b417bcf6c48af09f21d84020dd957579be9c9cba'>;
 export type ProfileHash =
@@ -261,6 +261,7 @@ export type FieldOutputTypes = {
       readonly status:
         'BOOKED' | 'CHECKED_IN' | 'WAITING' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
       readonly isWalkIn: CodecTypes['pg/bool@1']['output'];
+      readonly shift: 'MORNING' | 'NIGHT';
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     };
@@ -325,6 +326,8 @@ export type FieldOutputTypes = {
       readonly feeNote: CodecTypes['pg/text@1']['output'] | null;
       readonly visitStartMinute: CodecTypes['pg/int4@1']['output'];
       readonly visitEndMinute: CodecTypes['pg/int4@1']['output'];
+      readonly nightStartMinute: CodecTypes['pg/int4@1']['output'] | null;
+      readonly nightEndMinute: CodecTypes['pg/int4@1']['output'] | null;
       readonly walkInPaddingMinutes: CodecTypes['pg/int4@1']['output'];
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
@@ -335,6 +338,16 @@ export type FieldOutputTypes = {
       readonly targetId: CodecTypes['pg/int4@1']['output'];
       readonly url: CodecTypes['pg/text@1']['output'];
       readonly type: CodecTypes['pg/text@1']['output'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    };
+    readonly Notification: {
+      readonly id: CodecTypes['pg/int4@1']['output'];
+      readonly userId: CodecTypes['pg/int4@1']['output'];
+      readonly appointmentId: CodecTypes['pg/int4@1']['output'] | null;
+      readonly title: CodecTypes['pg/text@1']['output'];
+      readonly body: CodecTypes['pg/text@1']['output'];
+      readonly type: CodecTypes['pg/text@1']['output'];
+      readonly read: CodecTypes['pg/bool@1']['output'];
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     };
     readonly Post: {
@@ -443,6 +456,7 @@ export type FieldInputTypes = {
       readonly status:
         'BOOKED' | 'CHECKED_IN' | 'WAITING' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
       readonly isWalkIn: CodecTypes['pg/bool@1']['input'];
+      readonly shift: 'MORNING' | 'NIGHT';
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
     };
@@ -507,6 +521,8 @@ export type FieldInputTypes = {
       readonly feeNote: CodecTypes['pg/text@1']['input'] | null;
       readonly visitStartMinute: CodecTypes['pg/int4@1']['input'];
       readonly visitEndMinute: CodecTypes['pg/int4@1']['input'];
+      readonly nightStartMinute: CodecTypes['pg/int4@1']['input'] | null;
+      readonly nightEndMinute: CodecTypes['pg/int4@1']['input'] | null;
       readonly walkInPaddingMinutes: CodecTypes['pg/int4@1']['input'];
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
@@ -517,6 +533,16 @@ export type FieldInputTypes = {
       readonly targetId: CodecTypes['pg/int4@1']['input'];
       readonly url: CodecTypes['pg/text@1']['input'];
       readonly type: CodecTypes['pg/text@1']['input'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+    };
+    readonly Notification: {
+      readonly id: CodecTypes['pg/int4@1']['input'];
+      readonly userId: CodecTypes['pg/int4@1']['input'];
+      readonly appointmentId: CodecTypes['pg/int4@1']['input'] | null;
+      readonly title: CodecTypes['pg/text@1']['input'];
+      readonly body: CodecTypes['pg/text@1']['input'];
+      readonly type: CodecTypes['pg/text@1']['input'];
+      readonly read: CodecTypes['pg/bool@1']['input'];
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
     };
     readonly Post: {
@@ -623,6 +649,7 @@ export type StorageColumnTypes = {
       readonly id: CodecTypes['pg/int4@1']['output'];
       readonly isWalkIn: CodecTypes['pg/bool@1']['output'];
       readonly patientId: CodecTypes['pg/int4@1']['output'];
+      readonly shift: 'MORNING' | 'NIGHT';
       readonly status:
         'BOOKED' | 'CHECKED_IN' | 'WAITING' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
       readonly tokenNumber: CodecTypes['pg/int4@1']['output'];
@@ -682,6 +709,8 @@ export type StorageColumnTypes = {
       readonly feeNote: CodecTypes['pg/text@1']['output'] | null;
       readonly id: CodecTypes['pg/int4@1']['output'];
       readonly name: CodecTypes['pg/text@1']['output'];
+      readonly nightEndMinute: CodecTypes['pg/int4@1']['output'] | null;
+      readonly nightStartMinute: CodecTypes['pg/int4@1']['output'] | null;
       readonly offDay: CodecTypes['pg/text@1']['output'] | null;
       readonly phone: CodecTypes['pg/text@1']['output'] | null;
       readonly roomNumber: CodecTypes['pg/text@1']['output'] | null;
@@ -700,6 +729,16 @@ export type StorageColumnTypes = {
       readonly targetType: CodecTypes['pg/text@1']['output'];
       readonly type: CodecTypes['pg/text@1']['output'];
       readonly url: CodecTypes['pg/text@1']['output'];
+    };
+    readonly notification: {
+      readonly appointmentId: CodecTypes['pg/int4@1']['output'] | null;
+      readonly body: CodecTypes['pg/text@1']['output'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly id: CodecTypes['pg/int4@1']['output'];
+      readonly read: CodecTypes['pg/bool@1']['output'];
+      readonly title: CodecTypes['pg/text@1']['output'];
+      readonly type: CodecTypes['pg/text@1']['output'];
+      readonly userId: CodecTypes['pg/int4@1']['output'];
     };
     readonly post: {
       readonly authorId: CodecTypes['pg/int4@1']['output'];
@@ -805,6 +844,7 @@ export type StorageColumnInputTypes = {
       readonly id: CodecTypes['pg/int4@1']['input'];
       readonly isWalkIn: CodecTypes['pg/bool@1']['input'];
       readonly patientId: CodecTypes['pg/int4@1']['input'];
+      readonly shift: 'MORNING' | 'NIGHT';
       readonly status:
         'BOOKED' | 'CHECKED_IN' | 'WAITING' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
       readonly tokenNumber: CodecTypes['pg/int4@1']['input'];
@@ -864,6 +904,8 @@ export type StorageColumnInputTypes = {
       readonly feeNote: CodecTypes['pg/text@1']['input'] | null;
       readonly id: CodecTypes['pg/int4@1']['input'];
       readonly name: CodecTypes['pg/text@1']['input'];
+      readonly nightEndMinute: CodecTypes['pg/int4@1']['input'] | null;
+      readonly nightStartMinute: CodecTypes['pg/int4@1']['input'] | null;
       readonly offDay: CodecTypes['pg/text@1']['input'] | null;
       readonly phone: CodecTypes['pg/text@1']['input'] | null;
       readonly roomNumber: CodecTypes['pg/text@1']['input'] | null;
@@ -882,6 +924,16 @@ export type StorageColumnInputTypes = {
       readonly targetType: CodecTypes['pg/text@1']['input'];
       readonly type: CodecTypes['pg/text@1']['input'];
       readonly url: CodecTypes['pg/text@1']['input'];
+    };
+    readonly notification: {
+      readonly appointmentId: CodecTypes['pg/int4@1']['input'] | null;
+      readonly body: CodecTypes['pg/text@1']['input'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly id: CodecTypes['pg/int4@1']['input'];
+      readonly read: CodecTypes['pg/bool@1']['input'];
+      readonly title: CodecTypes['pg/text@1']['input'];
+      readonly type: CodecTypes['pg/text@1']['input'];
+      readonly userId: CodecTypes['pg/int4@1']['input'];
     };
     readonly post: {
       readonly authorId: CodecTypes['pg/int4@1']['input'];
@@ -1128,6 +1180,15 @@ type ContractBase = Omit<
                   readonly default: {
                     readonly kind: 'literal';
                     readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                };
+                readonly shift: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'MORNING'>;
                   };
                 };
                 readonly createdAt: {
@@ -1666,7 +1727,25 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly default: {
                     readonly kind: 'literal';
-                    readonly value: DefaultLiteralValue<'pg/int4@1', 1020>;
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 780>;
+                  };
+                };
+                readonly nightStartMinute: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 1200>;
+                  };
+                };
+                readonly nightEndMinute: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 1380>;
                   };
                 };
                 readonly walkInPaddingMinutes: {
@@ -1757,6 +1836,101 @@ type ContractBase = Omit<
               uniques: readonly [];
               indexes: readonly [];
               foreignKeys: readonly [];
+            };
+            readonly notification: {
+              columns: {
+                readonly id: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                };
+                readonly userId: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                };
+                readonly appointmentId: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                };
+                readonly title: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly body: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly type: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly read: {
+                  readonly nativeType: 'bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                };
+                readonly createdAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'notification_userId_idx_a489d58a';
+                  readonly prefix: 'notification_userId_idx';
+                  readonly columns: readonly ['userId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'notification_appointmentId_idx_682a8b58';
+                  readonly prefix: 'notification_appointmentId_idx';
+                  readonly columns: readonly ['appointmentId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'notification';
+                    readonly columns: readonly ['userId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'user';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'notification';
+                    readonly columns: readonly ['appointmentId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'appointment';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
             };
             readonly post: {
               columns: {
@@ -2513,6 +2687,10 @@ type ContractBase = Omit<
               readonly kind: 'valueSet';
               readonly values: readonly ['LIKE', 'DISLIKE'];
             };
+            readonly Shift: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['MORNING', 'NIGHT'];
+            };
             readonly UserRole: {
               readonly kind: 'valueSet';
               readonly values: readonly ['PATIENT', 'STAFF', 'ADMIN'];
@@ -2575,6 +2753,10 @@ type ContractBase = Omit<
     readonly verification: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'Verification';
+    };
+    readonly notification: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'Notification';
     };
   };
   readonly domain: {
@@ -2690,6 +2872,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
               };
+              readonly shift: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly createdAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -2750,6 +2936,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['id'];
                 };
               };
+              readonly notifications: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Notification';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['appointmentId'];
+                };
+              };
               readonly patient: {
                 readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
                 readonly cardinality: 'N:1';
@@ -2782,6 +2979,7 @@ type ContractBase = Omit<
                 readonly tokenNumber: { readonly column: 'tokenNumber' };
                 readonly status: { readonly column: 'status' };
                 readonly isWalkIn: { readonly column: 'isWalkIn' };
+                readonly shift: { readonly column: 'shift' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
               };
@@ -3229,6 +3427,14 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly nightStartMinute: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly nightEndMinute: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
               readonly walkInPaddingMinutes: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -3313,6 +3519,8 @@ type ContractBase = Omit<
                 readonly feeNote: { readonly column: 'feeNote' };
                 readonly visitStartMinute: { readonly column: 'visitStartMinute' };
                 readonly visitEndMinute: { readonly column: 'visitEndMinute' };
+                readonly nightStartMinute: { readonly column: 'nightStartMinute' };
+                readonly nightEndMinute: { readonly column: 'nightEndMinute' };
                 readonly walkInPaddingMinutes: { readonly column: 'walkInPaddingMinutes' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
@@ -3359,6 +3567,80 @@ type ContractBase = Omit<
                 readonly targetId: { readonly column: 'targetId' };
                 readonly url: { readonly column: 'url' };
                 readonly type: { readonly column: 'type' };
+                readonly createdAt: { readonly column: 'createdAt' };
+              };
+            };
+          };
+          readonly Notification: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly appointmentId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly title: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly body: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly type: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly read: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+            };
+            readonly relations: {
+              readonly appointment: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Appointment';
+                };
+                readonly cardinality: 'N:1';
+                readonly on: {
+                  readonly localFields: readonly ['appointmentId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly user: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'notification';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly userId: { readonly column: 'userId' };
+                readonly appointmentId: { readonly column: 'appointmentId' };
+                readonly title: { readonly column: 'title' };
+                readonly body: { readonly column: 'body' };
+                readonly type: { readonly column: 'type' };
+                readonly read: { readonly column: 'read' };
                 readonly createdAt: { readonly column: 'createdAt' };
               };
             };
@@ -3995,6 +4277,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['reportedById'];
                 };
               };
+              readonly notifications: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Notification';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['userId'];
+                };
+              };
               readonly posts: {
                 readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Post' };
                 readonly cardinality: '1:N';
@@ -4205,6 +4498,13 @@ type ContractBase = Omit<
             readonly members: readonly [
               { readonly name: 'EMAIL'; readonly value: 'EMAIL' },
               { readonly name: 'PHONE'; readonly value: 'PHONE' },
+            ];
+          };
+          readonly Shift: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'MORNING'; readonly value: 'MORNING' },
+              { readonly name: 'NIGHT'; readonly value: 'NIGHT' },
             ];
           };
         };

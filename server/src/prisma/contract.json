@@ -36,6 +36,10 @@
       "model": "Media",
       "namespace": "public"
     },
+    "notification": {
+      "model": "Notification",
+      "namespace": "public"
+    },
     "post": {
       "model": "Post",
       "namespace": "public"
@@ -216,6 +220,19 @@
               {
                 "name": "DISLIKE",
                 "value": "DISLIKE"
+              }
+            ]
+          },
+          "Shift": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "MORNING",
+                "value": "MORNING"
+              },
+              {
+                "name": "NIGHT",
+                "value": "NIGHT"
               }
             ]
           },
@@ -416,6 +433,19 @@
                   "kind": "scalar"
                 }
               },
+              "shift": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "Shift",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
               "status": {
                 "nullable": false,
                 "type": {
@@ -508,6 +538,21 @@
                   "namespace": "public"
                 }
               },
+              "notifications": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "appointmentId"
+                  ]
+                },
+                "to": {
+                  "model": "Notification",
+                  "namespace": "public"
+                }
+              },
               "patient": {
                 "cardinality": "N:1",
                 "nullable": false,
@@ -563,6 +608,9 @@
                 },
                 "patientId": {
                   "column": "patientId"
+                },
+                "shift": {
+                  "column": "shift"
                 },
                 "status": {
                   "column": "status"
@@ -1253,6 +1301,20 @@
                   "kind": "scalar"
                 }
               },
+              "nightEndMinute": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "nightStartMinute": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
               "offDay": {
                 "nullable": true,
                 "type": {
@@ -1413,6 +1475,12 @@
                 "name": {
                   "column": "name"
                 },
+                "nightEndMinute": {
+                  "column": "nightEndMinute"
+                },
+                "nightStartMinute": {
+                  "column": "nightStartMinute"
+                },
                 "offDay": {
                   "column": "offDay"
                 },
@@ -1517,6 +1585,130 @@
               },
               "namespaceId": "public",
               "table": "media"
+            }
+          },
+          "Notification": {
+            "fields": {
+              "appointmentId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "body": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "read": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "title": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "type": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "appointment": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "appointmentId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Appointment",
+                  "namespace": "public"
+                }
+              },
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "appointmentId": {
+                  "column": "appointmentId"
+                },
+                "body": {
+                  "column": "body"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "read": {
+                  "column": "read"
+                },
+                "title": {
+                  "column": "title"
+                },
+                "type": {
+                  "column": "type"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "notification"
             }
           },
           "Post": {
@@ -2500,6 +2692,21 @@
                   "namespace": "public"
                 }
               },
+              "notifications": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "Notification",
+                  "namespace": "public"
+                }
+              },
               "posts": {
                 "cardinality": "1:N",
                 "on": {
@@ -2851,6 +3058,11 @@
             "appointment": {
               "checks": [
                 {
+                  "expression": "\"shift\" IN ('MORNING', 'NIGHT')",
+                  "name": "appointment_shift_check_b51f952a",
+                  "prefix": "appointment_shift_check"
+                },
+                {
                   "expression": "\"status\" IN ('BOOKED', 'CHECKED_IN', 'WAITING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'NO_SHOW')",
                   "name": "appointment_status_check_09eb0520",
                   "prefix": "appointment_status_check"
@@ -2903,6 +3115,21 @@
                   "codecId": "pg/int4@1",
                   "nativeType": "int4",
                   "nullable": false
+                },
+                "shift": {
+                  "codecId": "pg/text@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": "MORNING"
+                  },
+                  "nativeType": "text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "Shift",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
                 },
                 "status": {
                   "codecId": "pg/text@1",
@@ -3542,6 +3769,24 @@
                   "nativeType": "text",
                   "nullable": false
                 },
+                "nightEndMinute": {
+                  "codecId": "pg/int4@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": 1380
+                  },
+                  "nativeType": "int4",
+                  "nullable": true
+                },
+                "nightStartMinute": {
+                  "codecId": "pg/int4@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": 1200
+                  },
+                  "nativeType": "int4",
+                  "nullable": true
+                },
                 "offDay": {
                   "codecId": "pg/text@1",
                   "nativeType": "text",
@@ -3580,7 +3825,7 @@
                   "codecId": "pg/int4@1",
                   "default": {
                     "kind": "literal",
-                    "value": 1020
+                    "value": 780
                   },
                   "nativeType": "int4",
                   "nullable": false
@@ -3687,6 +3932,120 @@
               },
               "foreignKeys": [],
               "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
+            "notification": {
+              "columns": {
+                "appointmentId": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": true
+                },
+                "body": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nativeType": "int4",
+                  "nullable": false
+                },
+                "read": {
+                  "codecId": "pg/bool@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nativeType": "bool",
+                  "nullable": false
+                },
+                "title": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "type": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "userId": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "notification"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "user"
+                  }
+                },
+                {
+                  "source": {
+                    "columns": [
+                      "appointmentId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "notification"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "appointment"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "appointmentId"
+                  ],
+                  "name": "notification_appointmentId_idx_682a8b58",
+                  "prefix": "notification_appointmentId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId"
+                  ],
+                  "name": "notification_userId_idx_a489d58a",
+                  "prefix": "notification_userId_idx",
+                  "unique": false
+                }
+              ],
               "primaryKey": {
                 "columns": [
                   "id"
@@ -4686,6 +5045,13 @@
                 "DISLIKE"
               ]
             },
+            "Shift": {
+              "kind": "valueSet",
+              "values": [
+                "MORNING",
+                "NIGHT"
+              ]
+            },
             "UserRole": {
               "kind": "valueSet",
               "values": [
@@ -4707,7 +5073,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "65cef7b6406918b30e2e447c7f5b402eee74425bd3d80f53684cd381bb27b598"
+    "storageHash": "541c157a1289761f563708975e2e977c4ae720762c4f4547e6487db5677d968f"
   },
   "execution": {
     "executionHash": "08f37ffb7d87c7cc0ebb2145b417bcf6c48af09f21d84020dd957579be9c9cba",

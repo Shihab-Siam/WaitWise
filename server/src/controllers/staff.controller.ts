@@ -4,6 +4,7 @@ import { z } from "zod";
 import * as staffService from "../services/staff.service.ts";
 import * as queueService from "../services/queue.service.ts";
 import * as staffQueueV2 from "../services/staff-queue-v2.service.ts";
+import * as notificationService from "../services/notification.service.ts";
 
 const querySchema = z.object({
   doctorId: z.coerce.number().int().positive(),
@@ -217,6 +218,100 @@ export async function addWalkIn(req: Request, res: Response, next: NextFunction)
         patientName: parsed.patientName,
       },
     });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function broadcast(req: Request, res: Response, next: NextFunction) {
+  try {
+    const parsed = z.object({
+      doctorId: z.number().int().positive(),
+      title: z.string().min(1).max(80),
+      body: z.string().min(1).max(280),
+    }).parse(req.body);
+
+    await assertCanManage((req as any).user.sub, parsed.doctorId);
+
+    const dateKey = new Date().toISOString().slice(0, 10);
+    await notificationService.notifyDoctorQueue(parsed.doctorId, dateKey, {
+      title: parsed.title,
+      body: parsed.body,
+      type: "DOCTOR_ARRIVED",
+    });
+
+    try {
+      const { broadcastQueueUpdate } = await import("../socket/index.ts");
+      broadcastQueueUpdate(parsed.doctorId, dateKey, { doctorId: parsed.doctorId });
+    } catch {}
+
+    res.json({ sent: true });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function reissueToken(req: Request, res: Response, next: NextFunction) {
+  try {
+    const parsed = z.object({
+      doctorId: z.number().int().positive(),
+      appointmentId: z.number().int().positive(),
+    }).parse(req.body);
+
+    await assertCanManage((req as any).user.sub, parsed.doctorId);
+
+    const old = await db.orm.public.Appointment.where({ id: parsed.appointmentId }).first();
+    if (!old || old.doctorId !== parsed.doctorId) {
+      res.status(404).json({ error: "Appointment not found" });
+      return;
+    }
+
+    const allForDoctor = await db.orm.public.Appointment.where({ doctorId: parsed.doctorId }).all();
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const todayMs = todayStart.getTime();
+
+    const sameDay = allForDoctor.filter((a) => {
+      const ms = (a.appointmentDate as any).epochMilliseconds;
+      const d = new Date(ms);
+      d.setHours(0, 0, 0, 0);
+      return d.getTime() === todayMs;
+    });
+
+    const maxToken = sameDay.reduce((m, a) => Math.max(m, a.tokenNumber), 0);
+    const newToken = maxToken + 1;
+
+    // Random offset so unique constraint on (doctorId, appointmentDate, tokenNumber) doesn't clash
+    const apptMs = Date.now() + 30 * 60 * 1000 + Math.floor(Math.random() * 60000);
+
+    await db.orm.public.Appointment
+      .where({ id: old.id })
+      .update({ status: "CANCELLED" });
+
+    const fresh = await db.orm.public.Appointment.create({
+      patientId: old.patientId,
+      doctorId: old.doctorId,
+      clinicId: old.clinicId,
+      appointmentDate: Temporal.Instant.fromEpochMilliseconds(apptMs),
+      tokenNumber: newToken,
+      status: "BOOKED",
+      shift: (old as any).shift ?? "MORNING",
+      isWalkIn: false,
+    } as any);
+
+    const dateKey = new Date().toISOString().slice(0, 10);
+    await notificationService.notifyDoctorQueue(parsed.doctorId, dateKey, {
+      title: "Queue updated",
+      body: "A late patient was re-issued a new token. Your ETA may have changed.",
+      type: "QUEUE_UPDATED",
+    });
+
+    try {
+      const { broadcastQueueUpdate } = await import("../socket/index.ts");
+      broadcastQueueUpdate(parsed.doctorId, dateKey, { doctorId: parsed.doctorId });
+    } catch {}
+
+    res.json({ newAppointmentId: fresh.id, newTokenNumber: newToken });
   } catch (err) {
     next(err);
   }

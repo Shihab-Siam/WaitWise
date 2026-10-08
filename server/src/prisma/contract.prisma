@@ -64,6 +64,11 @@ enum VerificationType {
   PHONE
 }
 
+enum Shift {
+  MORNING
+  NIGHT
+}
+
 // ─── User ─────────────────────────────────────────────────────
 
 model User {
@@ -89,6 +94,7 @@ model User {
   announcements    Announcement[]
   verifications    Verification[]
   staffAssignments StaffAssignment[]
+  notifications    Notification[]
 }
 
 // ─── Clinic ───────────────────────────────────────────────────
@@ -131,8 +137,10 @@ model Doctor {
   offDay               String?
   serviceCharge        Int      @default(0)
   feeNote              String?
-  visitStartMinute     Int      @default(540)
-  visitEndMinute       Int      @default(1020)
+  visitStartMinute     Int      @default(540)    // morning start — 09:00
+  visitEndMinute       Int      @default(780)    // morning end   — 13:00
+  nightStartMinute     Int?     @default(1200)   // night start   — 20:00
+  nightEndMinute       Int?     @default(1380)   // night end     — 23:00
   walkInPaddingMinutes Int      @default(12)
   createdAt            temporal.createdAt()
   updatedAt            temporal.updatedAt()
@@ -168,15 +176,17 @@ model Appointment {
   tokenNumber     Int
   status          AppointmentStatus @default(BOOKED)
   isWalkIn        Boolean           @default(false)
+  shift           Shift             @default(MORNING)
   createdAt       temporal.createdAt()
   updatedAt       temporal.updatedAt()
 
-  patient      User          @relation(fields: [patientId], references: [id])
-  doctor       Doctor        @relation(fields: [doctorId],  references: [id])
-  clinic       Clinic        @relation(fields: [clinicId],  references: [id])
-  queueEntry   QueueEntry?
-  consultation Consultation?
-  delayReports DelayReport[]
+  patient       User          @relation(fields: [patientId], references: [id])
+  doctor        Doctor        @relation(fields: [doctorId],  references: [id])
+  clinic        Clinic        @relation(fields: [clinicId],  references: [id])
+  queueEntry    QueueEntry?
+  consultation  Consultation?
+  delayReports  DelayReport[]
+  notifications Notification[]
 
   @@unique([doctorId, appointmentDate, tokenNumber])
 }
@@ -355,4 +365,21 @@ model Verification {
   createdAt temporal.createdAt()
 
   user User @relation(fields: [userId], references: [id])
+}
+
+// ─── Notification ─────────────────────────────────────────────
+
+
+model Notification {
+  id            Int      @id @default(autoincrement())
+  userId        Int
+  appointmentId Int?
+  title         String
+  body          String
+  type          String
+  read          Boolean  @default(false)
+  createdAt     temporal.createdAt()
+
+  user        User         @relation(fields: [userId], references: [id])
+  appointment Appointment? @relation(fields: [appointmentId], references: [id])
 }

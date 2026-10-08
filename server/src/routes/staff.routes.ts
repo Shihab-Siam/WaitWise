@@ -20,5 +20,7 @@ router.post("/resume", staffController.resumeDoctor);
 router.get("/pause-status", staffController.getPauseStatus);
 router.post("/report-delay", staffController.reportDelay);
 router.post("/call-specific", staffController.callSpecific);
+router.post("/broadcast", staffController.broadcast);
+router.post("/reissue-token", staffController.reissueToken);
 
 export default router;

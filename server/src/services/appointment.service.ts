@@ -40,7 +40,8 @@ export async function bookAppointment(patientId: number, input: BookInput) {
     appointmentDate,
     tokenNumber,
     status: "BOOKED",
-  });
+    shift: parsed.shift ?? "MORNING",
+  } as any);
 
   return appointment;
 }

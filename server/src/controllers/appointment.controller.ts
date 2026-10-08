@@ -4,10 +4,11 @@ import * as appointmentService from "../services/appointment.service.ts";
 import { db } from "../prisma/db.ts";
 import { computeLiveStatus } from "../services/live-status.service.ts";
 
-const bookSchema = z.object({
+export const bookSchema = z.object({
   doctorId: z.number().int().positive(),
   clinicId: z.number().int().positive(),
   appointmentDate: z.string().min(1),
+  shift: z.enum(["MORNING", "NIGHT"]).default("MORNING"),
 });
 
 export async function book(req: Request, res: Response, next: NextFunction) {

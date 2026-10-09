@@ -5,6 +5,7 @@ import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import NotificationListener from "./src/components/common/NotificationListener";
 import LoginScreen from "./src/screens/LoginScreen";
 import SignupScreen from "./src/screens/SignupScreen";
 import PatientHomeScreen from "./src/screens/PatientHomeScreen";
@@ -245,6 +246,7 @@ export default function App() {
             </>
           )}
         </Stack.Navigator>
+        <NotificationListener />
       </NavigationContainer>
     </SafeAreaProvider>
   );

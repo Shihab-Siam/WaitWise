@@ -103,28 +103,55 @@ export async function completeOnly(req: Request, res: Response, next: NextFuncti
     await assertCanManage((req as any).user.sub, parsed.doctorId);
     const body = actionBodySchema.parse(req.body ?? {});
     const dateKey = parsed.date ?? todayKey();
+
     const result = await staffService.completeOnly(
       parsed.doctorId,
       dateKey,
       body.appointmentId
     );
-    res.json(result);
-  } catch (err) {
-    next(err);
-  }
-}
 
-export async function skip(req: Request, res: Response, next: NextFunction) {
-  try {
-    const parsed = querySchema.parse(req.query);
-    await assertCanManage((req as any).user.sub, parsed.doctorId);
-    const body = actionBodySchema.parse(req.body ?? {});
-    const dateKey = parsed.date ?? todayKey();
-    const result = await staffService.skipCurrent(
-      parsed.doctorId,
-      dateKey,
-      body.appointmentId
-    );
+    // Find the next waiting appointment (excluding the one just completed)
+    const all = await db.orm.public.Appointment
+      .where({ doctorId: parsed.doctorId })
+      .all();
+
+    const todayLocal = new Date();
+    todayLocal.setHours(0, 0, 0, 0);
+    const todayMs = todayLocal.getTime();
+
+    const waiting = all
+      .filter((a) => {
+        const ms = (a.appointmentDate as any).epochMilliseconds;
+        const d = new Date(ms);
+        d.setHours(0, 0, 0, 0);
+        return d.getTime() === todayMs;
+      })
+      .filter((a) => ["BOOKED", "CHECKED_IN", "WAITING"].includes(a.status))
+      .sort((a, b) => a.tokenNumber - b.tokenNumber);
+
+    // Notify the next patient "come now"
+    if (waiting[0]) {
+      await notificationService.notifyUser({
+        userId: waiting[0].patientId,
+        appointmentId: waiting[0].id,
+        title: "Your turn is next",
+        body: `Token #${waiting[0].tokenNumber} — please come to the doctor's room within 5 minutes.`,
+        type: "YOUR_TURN",
+      });
+    }
+
+    // Notify everyone else their ETA changed
+    const others = waiting.slice(1);
+    for (const a of others) {
+      await notificationService.notifyUser({
+        userId: a.patientId,
+        appointmentId: a.id,
+        title: "Queue moved forward",
+        body: "Check your updated wait time — the queue is moving.",
+        type: "QUEUE_UPDATED",
+      });
+    }
+
     res.json(result);
   } catch (err) {
     next(err);
@@ -299,6 +326,14 @@ export async function reissueToken(req: Request, res: Response, next: NextFuncti
       isWalkIn: false,
     } as any);
 
+    await notificationService.notifyUser({
+      userId: fresh.patientId,
+      appointmentId: fresh.id,
+      title: "Your new token",
+      body: `Welcome back. Your new token is #${newToken}. You are now at the end of the queue.`,
+      type: "TOKEN_REISSUED",
+    });
+
     const dateKey = new Date().toISOString().slice(0, 10);
     await notificationService.notifyDoctorQueue(parsed.doctorId, dateKey, {
       title: "Queue updated",
@@ -409,6 +444,41 @@ export async function callSpecific(req: Request, res: Response, next: NextFuncti
       .update({ status: "IN_PROGRESS" });
 
     res.json({ called: parsed.tokenNumber });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function skip(req: Request, res: Response, next: NextFunction) {
+  try {
+    const parsed = querySchema.parse(req.query);
+    await assertCanManage((req as any).user.sub, parsed.doctorId);
+    const body = actionBodySchema.parse(req.body ?? {});
+    const dateKey = parsed.date ?? todayKey();
+
+    const result = await staffService.skipCurrent(
+      parsed.doctorId,
+      dateKey,
+      body.appointmentId
+    );
+
+    // Notify the skipped patient
+    if (body.appointmentId) {
+      const appt = await db.orm.public.Appointment
+        .where({ id: body.appointmentId })
+        .first();
+      if (appt) {
+        await notificationService.notifyUser({
+          userId: appt.patientId,
+          appointmentId: appt.id,
+          title: "You were marked no-show",
+          body: `Token #${appt.tokenNumber} was skipped. When you arrive, staff will re-issue your token so you can rejoin the queue.`,
+          type: "TOKEN_REISSUED",
+        });
+      }
+    }
+
+    res.json(result);
   } catch (err) {
     next(err);
   }

@@ -59,7 +59,6 @@ export default function StaffHomeScreen({
   const [delayModal, setDelayModal] = useState(false);
   const [delayMins, setDelayMins] = useState("30");
 
-  // 1) Load the current staff user's assignments
   useEffect(() => {
     (async () => {
       setUser(await getUser());
@@ -76,7 +75,6 @@ export default function StaffHomeScreen({
     })();
   }, []);
 
-  // 2) Load queue for the selected doctor
   const load = useCallback(async () => {
     if (!doctorId) return;
     try {
@@ -93,10 +91,7 @@ export default function StaffHomeScreen({
     }
   }, [doctorId]);
 
-  useEffect(() => {
-    if (doctorId) load();
-  }, [doctorId, load]);
-
+  useEffect(() => { if (doctorId) load(); }, [doctorId, load]);
   useEffect(() => {
     if (!doctorId) return;
     const t = setInterval(load, 5000);
@@ -128,9 +123,23 @@ export default function StaffHomeScreen({
     await post(`/api/staff/queue/skip?doctorId=${doctorId}`, { appointmentId });
   }
 
+  async function reissueToken(appointmentId: number) {
+    if (!doctorId) return;
+    await post("/api/staff/reissue-token", { doctorId, appointmentId });
+  }
+
   async function callSpecific(tokenNumber: number) {
     if (!doctorId) return;
-    await post(`/api/staff/call-specific`, { doctorId, tokenNumber });
+    await post("/api/staff/call-specific", { doctorId, tokenNumber });
+  }
+
+  async function broadcastArrival() {
+    if (!doctorId) return;
+    await post("/api/staff/broadcast", {
+      doctorId,
+      title: "Doctor has arrived",
+      body: "The doctor is in. Please be ready for your turn.",
+    });
   }
 
   async function submitWalkIn() {
@@ -157,30 +166,18 @@ export default function StaffHomeScreen({
   }
 
   const serving = queue?.tokens.find((t) => t.liveStatus === "SERVING");
-  const next = queue?.tokens.find((t) => ["WAITING", "CHECKED_IN"].includes(t.liveStatus));
+  const next = queue?.tokens.find((t) => ["WAITING", "CHECKED_IN", "BOOKED"].includes(t.liveStatus));
 
-  if (loading) {
-    return (
-      <View style={{ flex: 1, justifyContent: "center" }}>
-        <ActivityIndicator />
-      </View>
-    );
-  }
+  if (loading) return <View style={{ flex: 1, justifyContent: "center" }}><ActivityIndicator /></View>;
 
   if (!doctorId) {
     return (
       <View style={{ flex: 1, justifyContent: "center", padding: 24 }}>
-        <Text style={{ fontSize: 18, fontWeight: "700", marginBottom: 8 }}>
-          No assignment yet
-        </Text>
+        <Text style={{ fontSize: 18, fontWeight: "700", marginBottom: 8 }}>No assignment yet</Text>
         <Text style={{ color: "#6B7280", marginBottom: 24 }}>
-          This staff account is not assigned to any doctor. Ask the clinic admin
-          to assign you, or seed a StaffAssignment.
+          This staff account is not assigned to any doctor.
         </Text>
-        <Pressable
-          onPress={onLogout}
-          style={{ padding: 14, borderRadius: 8, backgroundColor: "#DC2626", alignItems: "center" }}
-        >
+        <Pressable onPress={onLogout} style={{ padding: 14, borderRadius: 8, backgroundColor: "#DC2626", alignItems: "center" }}>
           <Text style={{ color: "white", fontWeight: "700" }}>Sign out</Text>
         </Pressable>
       </View>
@@ -220,29 +217,18 @@ export default function StaffHomeScreen({
           <Text style={{ fontWeight: "700", marginBottom: 8, color: "#374151" }}>ACTIONS</Text>
 
           <Pressable
+            onPress={broadcastArrival}
+            style={{ backgroundColor: "#7C3AED", padding: 14, borderRadius: 12, alignItems: "center", marginBottom: 8 }}
+          >
+            <Text style={{ color: "white", fontWeight: "700" }}>📢 Notify: Doctor Has Arrived</Text>
+          </Pressable>
+
+          <Pressable
             onPress={callNext}
             style={{ backgroundColor: "#16A34A", padding: 16, borderRadius: 12, alignItems: "center", marginBottom: 8 }}
           >
             <Text style={{ color: "white", fontWeight: "700", fontSize: 16 }}>✅ Complete & Call Next</Text>
           </Pressable>
-
-          {serving && (
-            <Pressable
-              onPress={() => completeOnly(serving.appointmentId)}
-              style={{ backgroundColor: "white", borderWidth: 1, borderColor: "#E5E7EB", padding: 14, borderRadius: 12, alignItems: "center", marginBottom: 8 }}
-            >
-              <Text style={{ color: "#374151", fontWeight: "600" }}>Complete Only</Text>
-            </Pressable>
-          )}
-
-          {serving && (
-            <Pressable
-              onPress={() => skipToken(serving.appointmentId)}
-              style={{ backgroundColor: "white", borderWidth: 1, borderColor: "#FCA5A5", padding: 14, borderRadius: 12, alignItems: "center", marginBottom: 8 }}
-            >
-              <Text style={{ color: "#DC2626", fontWeight: "600" }}>Skip / No-Show</Text>
-            </Pressable>
-          )}
 
           <View style={{ flexDirection: "row", gap: 8, marginBottom: 8 }}>
             <Pressable
@@ -261,7 +247,7 @@ export default function StaffHomeScreen({
 
           <Pressable
             onPress={() => setWalkInModal(true)}
-            style={{ backgroundColor: "#2563EB", padding: 14, borderRadius: 12, alignItems: "center", marginBottom: 20 }}
+            style={{ backgroundColor: "#2563EB", padding: 14, borderRadius: 12, alignItems: "center", marginBottom: 8 }}
           >
             <Text style={{ color: "white", fontWeight: "700" }}>+ Add Walk-in Patient</Text>
           </Pressable>
@@ -286,51 +272,81 @@ export default function StaffHomeScreen({
             </View>
           )}
 
-          <Text style={{ fontWeight: "700", marginBottom: 8 }}>Today's Queue ({queue?.tokens.length ?? 0})</Text>
+          <Text style={{ fontWeight: "700", marginBottom: 8 }}>
+            Today's Queue ({queue?.tokens.length ?? 0})
+          </Text>
+
           {queue?.tokens.map((t) => {
             const isServing = t.liveStatus === "SERVING";
             const isDone = t.liveStatus === "COMPLETED";
+            const isNoShow = t.liveStatus === "NO_SHOW";
+
             return (
-              <Pressable
+              <View
                 key={t.appointmentId}
-                onPress={() => callSpecific(t.tokenNumber)}
                 style={{
                   backgroundColor: isServing ? "#DBEAFE" : "white",
                   padding: 14,
                   borderRadius: 10,
                   marginBottom: 8,
-                  flexDirection: "row",
-                  justifyContent: "space-between",
-                  alignItems: "center",
                   borderWidth: isServing ? 2 : 0,
                   borderColor: isServing ? "#2563EB" : "transparent",
                   opacity: isDone ? 0.5 : 1,
                 }}
               >
-                <View>
-                  <Text style={{ fontSize: 18, fontWeight: "700", color: "#2563EB" }}>#{t.tokenNumber}</Text>
-                  <Text style={{ color: "#374151", fontWeight: "600", fontSize: 13 }}>{t.patientName}</Text>
-                  <Text style={{ color: "#9CA3AF", fontSize: 11, marginTop: 2 }}>
-                    {formatDelay(t.delaySeconds)} wait
-                  </Text>
-                </View>
-                <View style={{
-                  backgroundColor: isServing ? "#2563EB" : isDone ? "#D1D5DB" : "#FEF3C7",
-                  paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6,
-                }}>
-                  <Text style={{
-                    color: isServing ? "white" : isDone ? "#374151" : "#92400E",
-                    fontSize: 11, fontWeight: "600",
-                  }}>{t.liveStatus}</Text>
-                </View>
-              </Pressable>
+                <Pressable onPress={() => callSpecific(t.tokenNumber)}>
+                  <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 18, fontWeight: "700", color: "#2563EB" }}>#{t.tokenNumber}</Text>
+                      <Text style={{ color: "#374151", fontWeight: "600", fontSize: 13 }}>{t.patientName}</Text>
+                      <Text style={{ color: "#9CA3AF", fontSize: 11, marginTop: 2 }}>
+                        {formatDelay(t.delaySeconds)} wait
+                      </Text>
+                    </View>
+                    <View style={{
+                      backgroundColor: isServing ? "#2563EB" : isDone ? "#D1D5DB" : isNoShow ? "#FCA5A5" : "#FEF3C7",
+                      paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6,
+                    }}>
+                      <Text style={{
+                        color: isServing ? "white" : isDone ? "#374151" : isNoShow ? "white" : "#92400E",
+                        fontSize: 11, fontWeight: "600",
+                      }}>{t.liveStatus}</Text>
+                    </View>
+                  </View>
+                </Pressable>
+
+                {!isDone && !isNoShow && (
+                  <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
+                    <Pressable
+                      onPress={() => completeOnly(t.appointmentId)}
+                      style={{ flex: 1, backgroundColor: "#F0FDF4", borderWidth: 1, borderColor: "#86EFAC", padding: 8, borderRadius: 8, alignItems: "center" }}
+                    >
+                      <Text style={{ color: "#166534", fontWeight: "600", fontSize: 12 }}>✅ Complete</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => skipToken(t.appointmentId)}
+                      style={{ flex: 1, backgroundColor: "#FEF2F2", borderWidth: 1, borderColor: "#FCA5A5", padding: 8, borderRadius: 8, alignItems: "center" }}
+                    >
+                      <Text style={{ color: "#DC2626", fontWeight: "600", fontSize: 12 }}>❌ Skip / No-Show</Text>
+                    </Pressable>
+                  </View>
+                )}
+
+                {isNoShow && (
+                  <Pressable
+                    onPress={() => reissueToken(t.appointmentId)}
+                    style={{ marginTop: 10, backgroundColor: "#F59E0B", padding: 8, borderRadius: 8, alignItems: "center" }}
+                  >
+                    <Text style={{ color: "white", fontWeight: "700", fontSize: 12 }}>
+                      🔄 Reissue Token (patient arrived)
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
             );
           })}
 
-          <Pressable
-            onPress={onLogout}
-            style={{ marginTop: 24, paddingVertical: 16, paddingBottom: 40, alignItems: "center" }}
-          >
+          <Pressable onPress={onLogout} style={{ marginTop: 24, paddingVertical: 16, paddingBottom: 40, alignItems: "center" }}>
             <Text style={{ color: "#DC2626", fontWeight: "600" }}>Sign out</Text>
           </Pressable>
         </View>

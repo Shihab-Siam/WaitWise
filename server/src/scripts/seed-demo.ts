@@ -48,16 +48,55 @@ async function seedDemo() {
   todayStart.setHours(0, 0, 0, 0);
   const todayMs = todayStart.getTime();
 
-  const allAppts = await db.orm.public.Appointment.all();
-  const todays = allAppts.filter((a) => {
-    const ms = (a.appointmentDate as any).epochMilliseconds;
-    const dt = new Date(ms);
-    dt.setHours(0, 0, 0, 0);
-    return dt.getTime() === todayMs;
-  });
-  for (const a of todays) {
-    await db.orm.public.Appointment.where({ id: a.id }).delete();
+const allAppts = await db.orm.public.Appointment.all();
+const todays = allAppts.filter((a) => {
+  const ms = (a.appointmentDate as any).epochMilliseconds;
+  const dt = new Date(ms);
+  dt.setHours(0, 0, 0, 0);
+  return dt.getTime() === todayMs;
+});
+
+// Clear dependent rows first (FK order matters).
+// 1. Notifications
+const allNotifs = await db.orm.public.Notification.all();
+const notifsToDelete = allNotifs.filter((n: any) =>
+  todays.some((a) => a.id === n.appointmentId)
+);
+for (const n of notifsToDelete) {
+  await db.orm.public.Notification.where({ id: (n as any).id }).delete();
+}
+
+// 2. Queue events and queue entries
+const allEntries = await db.orm.public.QueueEntry.all();
+const entryIdsToDelete = new Set(
+  allEntries
+    .filter((e) => todays.some((a) => a.id === e.appointmentId))
+    .map((e) => e.id)
+);
+const allEvents = await db.orm.public.QueueEvent.all();
+for (const ev of allEvents) {
+  if (entryIdsToDelete.has((ev as any).queueEntryId)) {
+    await db.orm.public.QueueEvent.where({ id: (ev as any).id }).delete();
   }
+}
+for (const e of allEntries) {
+  if (entryIdsToDelete.has(e.id)) {
+    await db.orm.public.QueueEntry.where({ id: e.id }).delete();
+  }
+}
+
+// 3. Delay reports
+const allReports = await db.orm.public.DelayReport.all();
+for (const r of allReports) {
+  if (todays.some((a) => a.id === (r as any).appointmentId)) {
+    await db.orm.public.DelayReport.where({ id: (r as any).id }).delete();
+  }
+}
+
+// 4. Finally the appointments
+for (const a of todays) {
+  await db.orm.public.Appointment.where({ id: a.id }).delete();
+}
   console.log(`Deleted ${todays.length} old demo appointments`);
 
   // Extend each doctor's window to fit the seeded times

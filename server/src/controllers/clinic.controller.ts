@@ -1,3 +1,4 @@
+import { db } from "../prisma/db.ts";
 import type { Request, Response, NextFunction } from "express";
 import * as clinicService from "../services/clinic.service.ts";
 
@@ -46,7 +47,7 @@ import * as mediaService from "../services/media.service.ts";
 export async function clinicMedia(req: Request, res: Response, next: NextFunction) {
   try {
     const clinicId = Number(req.params.id);
-    const items = await mediaService.listMediaForTarget("Clinic", clinicId);
+    const items = await db.orm.public.Media.where({ clinicId }).all();
     res.json({ data: items });
   } catch (err) {
     next(err);

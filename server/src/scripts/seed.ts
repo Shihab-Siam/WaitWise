@@ -360,19 +360,19 @@ async function seed() {
     targetId: popular.id,
     url: "https://www.youtube.com/watch?v=jQw4w9WgXcQ",
     type: "VIDEO",
-  });
+  } as any);
   await db.orm.public.Media.create({
     targetType: "Clinic",
     targetId: ibnsina.id,
     url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
     type: "VIDEO",
-  });
+  } as any );
   await db.orm.public.Media.create({
     targetType: "Clinic",
     targetId: cscr.id,
     url: "https://www.youtube.com/watch?v=jNQXAC9IVRw",
     type: "VIDEO",
-  });
+  } as any);
 
   // Print a schedule table so you can eyeball it
   const all = await db.orm.public.Doctor.all();

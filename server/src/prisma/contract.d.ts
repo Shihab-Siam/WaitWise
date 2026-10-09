@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'e0900625db9e60f9994e5c33710eb140d61b140a5a96dc2ac026e04b239e1a6a'>;
+  StorageHashBase<'68b9fea3b17d0f9fa3a09fdacf4ad235f6e572956f19e44848ccb6177fd77025'>;
 export type ExecutionHash =
   ExecutionHashBase<'08f37ffb7d87c7cc0ebb2145b417bcf6c48af09f21d84020dd957579be9c9cba'>;
 export type ProfileHash =
@@ -334,8 +334,8 @@ export type FieldOutputTypes = {
     };
     readonly Media: {
       readonly id: CodecTypes['pg/int4@1']['output'];
-      readonly targetType: CodecTypes['pg/text@1']['output'];
-      readonly targetId: CodecTypes['pg/int4@1']['output'];
+      readonly clinicId: CodecTypes['pg/int4@1']['output'] | null;
+      readonly doctorId: CodecTypes['pg/int4@1']['output'] | null;
       readonly url: CodecTypes['pg/text@1']['output'];
       readonly type: CodecTypes['pg/text@1']['output'];
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
@@ -529,8 +529,8 @@ export type FieldInputTypes = {
     };
     readonly Media: {
       readonly id: CodecTypes['pg/int4@1']['input'];
-      readonly targetType: CodecTypes['pg/text@1']['input'];
-      readonly targetId: CodecTypes['pg/int4@1']['input'];
+      readonly clinicId: CodecTypes['pg/int4@1']['input'] | null;
+      readonly doctorId: CodecTypes['pg/int4@1']['input'] | null;
       readonly url: CodecTypes['pg/text@1']['input'];
       readonly type: CodecTypes['pg/text@1']['input'];
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
@@ -723,10 +723,10 @@ export type StorageColumnTypes = {
       readonly walkInPaddingMinutes: CodecTypes['pg/int4@1']['output'];
     };
     readonly media: {
+      readonly clinicId: CodecTypes['pg/int4@1']['output'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly doctorId: CodecTypes['pg/int4@1']['output'] | null;
       readonly id: CodecTypes['pg/int4@1']['output'];
-      readonly targetId: CodecTypes['pg/int4@1']['output'];
-      readonly targetType: CodecTypes['pg/text@1']['output'];
       readonly type: CodecTypes['pg/text@1']['output'];
       readonly url: CodecTypes['pg/text@1']['output'];
     };
@@ -918,10 +918,10 @@ export type StorageColumnInputTypes = {
       readonly walkInPaddingMinutes: CodecTypes['pg/int4@1']['input'];
     };
     readonly media: {
+      readonly clinicId: CodecTypes['pg/int4@1']['input'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly doctorId: CodecTypes['pg/int4@1']['input'] | null;
       readonly id: CodecTypes['pg/int4@1']['input'];
-      readonly targetId: CodecTypes['pg/int4@1']['input'];
-      readonly targetType: CodecTypes['pg/text@1']['input'];
       readonly type: CodecTypes['pg/text@1']['input'];
       readonly url: CodecTypes['pg/text@1']['input'];
     };
@@ -1805,15 +1805,15 @@ type ContractBase = Omit<
                     readonly expression: 'autoincrement()';
                   };
                 };
-                readonly targetType: {
-                  readonly nativeType: 'text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                };
-                readonly targetId: {
+                readonly clinicId: {
                   readonly nativeType: 'int4';
                   readonly codecId: 'pg/int4@1';
-                  readonly nullable: false;
+                  readonly nullable: true;
+                };
+                readonly doctorId: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
                 };
                 readonly url: {
                   readonly nativeType: 'text';
@@ -1834,8 +1834,46 @@ type ContractBase = Omit<
               };
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [];
-              indexes: readonly [];
-              foreignKeys: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'media_clinicId_idx_8f933800';
+                  readonly prefix: 'media_clinicId_idx';
+                  readonly columns: readonly ['clinicId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'media_doctorId_idx_04369053';
+                  readonly prefix: 'media_doctorId_idx';
+                  readonly columns: readonly ['doctorId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'media';
+                    readonly columns: readonly ['clinicId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'clinic';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'media';
+                    readonly columns: readonly ['doctorId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'doctor';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
             };
             readonly notification: {
               columns: {
@@ -3084,6 +3122,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['clinicId'];
                 };
               };
+              readonly media: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Media';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['clinicId'];
+                };
+              };
               readonly staffAssignments: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -3488,6 +3537,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['doctorId'];
                 };
               };
+              readonly media: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Media';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['doctorId'];
+                };
+              };
               readonly staffAssignments: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -3533,12 +3593,12 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
-              readonly targetType: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              readonly clinicId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
-              readonly targetId: {
-                readonly nullable: false;
+              readonly doctorId: {
+                readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
               readonly url: {
@@ -3557,14 +3617,37 @@ type ContractBase = Omit<
                 };
               };
             };
-            readonly relations: Record<string, never>;
+            readonly relations: {
+              readonly clinic: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Clinic';
+                };
+                readonly cardinality: 'N:1';
+                readonly on: {
+                  readonly localFields: readonly ['clinicId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly doctor: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Doctor';
+                };
+                readonly cardinality: 'N:1';
+                readonly on: {
+                  readonly localFields: readonly ['doctorId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
             readonly storage: {
               readonly table: 'media';
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly id: { readonly column: 'id' };
-                readonly targetType: { readonly column: 'targetType' };
-                readonly targetId: { readonly column: 'targetId' };
+                readonly clinicId: { readonly column: 'clinicId' };
+                readonly doctorId: { readonly column: 'doctorId' };
                 readonly url: { readonly column: 'url' };
                 readonly type: { readonly column: 'type' };
                 readonly createdAt: { readonly column: 'createdAt' };

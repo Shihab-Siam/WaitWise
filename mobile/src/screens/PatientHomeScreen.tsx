@@ -89,10 +89,8 @@ export default function PatientHomeScreen({
     try {
       const { data } = await api.get("/api/appointments/my?page=1&limit=20");
 // After `const { data } = await api.get("/api/appointments/my?page=1&limit=20");`
-      console.log("[home] raw appointments:", JSON.stringify(data.data, null, 2));
 	const active = (data.data || []).filter((a: Appointment) => {
 	  const keep = ["BOOKED", "CHECKED_IN", "WAITING", "SERVING"].includes(a.liveStatus);
-	  console.log("[home] appt", a.id, "liveStatus:", a.liveStatus, "kept:", keep);
 	  return keep;
 	});
       // Fetch prediction for each active appointment

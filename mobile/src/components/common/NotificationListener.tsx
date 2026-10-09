@@ -1,12 +1,3 @@
-import * as Notifications from "expo-notifications";
-
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
-});
 import { useEffect, useRef, useState } from "react";
 import {
   View, Text, Pressable, Animated, Dimensions, Platform,
@@ -69,37 +60,21 @@ export default function NotificationListener() {
       const token = await getToken();
       if (!token || cancelled) return;
 
-      const perm = await Notifications.requestPermissionsAsync();
-      if (perm.status !== "granted") {
-         console.log("[notif] OS notifications not permitted");
-      }
-
       console.log("[notif] connecting to", SOCKET_URL);
       socketRef.current = io(SOCKET_URL, {
         auth: { token },
         transports: ["websocket"],
       });
 
-      socketRef.current.on("connect", () => console.log("[notif] socket connected"));
+      socketRef.current.on("connect", () =>
+        console.log("[notif] socket connected")
+      );
       socketRef.current.on("connect_error", (err) =>
         console.log("[notif] connect error:", err.message)
       );
-      socketRef.current.on("notification:new", async (payload: Notif) => {
+      socketRef.current.on("notification:new", (payload: Notif) => {
         console.log("[notif] received:", payload);
         show(payload);
-
-        try {
-          await Notifications.scheduleNotificationAsync({
-            content: {
-              title: payload.title,
-              body: payload.body,
-              sound: true,
-            },
-            trigger: null,
-          });
-        } catch (err) {
-          console.log("[notif] OS schedule failed:", (err as Error).message);
-        }
       });
     })();
 

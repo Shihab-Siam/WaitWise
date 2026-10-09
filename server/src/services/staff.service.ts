@@ -1,52 +1,55 @@
 import { db } from "../prisma/db.ts";
 import { broadcastQueueUpdate } from "../socket/index.ts";
-import { logQueueEvent } from "./queue-event.service.ts";
 
-function toDateKey(d: Temporal.Instant): string {
-  return new Date((d as any).epochMilliseconds).toISOString().slice(0, 10);
+/** Compare by LOCAL calendar day — matches how seed:demo writes appointments */
+function localDateKey(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+async function loadTodaysAppointments(doctorId: number, dateKey: string) {
+  const all = await db.orm.public.Appointment.where({ doctorId }).all();
+  return all.filter((a) => {
+    const ms = (a.appointmentDate as any).epochMilliseconds;
+    return localDateKey(ms) === dateKey;
+  });
 }
 
 export async function getStaffQueue(doctorId: number, dateKey: string) {
-  const appointments = await db.orm.public.Appointment
-    .where({ doctorId })
-    .all();
-
-  const sameDay = appointments.filter(
-    (a) => toDateKey(a.appointmentDate as any) === dateKey
-  );
-  const apptIds = new Set(sameDay.map((a) => a.id));
-  const apptMap = new Map(sameDay.map((a) => [a.id, a]));
-
-  const allEntries = await db.orm.public.QueueEntry.all();
-  const entries = allEntries
-    .filter((e) => apptIds.has(e.appointmentId))
-    .sort((a, b) => a.queueNumber - b.queueNumber);
-
+  const todays = await loadTodaysAppointments(doctorId, dateKey);
   const users = await db.orm.public.User.all();
   const userMap = new Map(users.map((u) => [u.id, u]));
 
-  const data = entries.map((e) => {
-    const appt = apptMap.get(e.appointmentId);
-    const patient = appt ? userMap.get(appt.patientId) : null;
+  const sorted = [...todays].sort((a, b) => a.tokenNumber - b.tokenNumber);
+
+  const toRow = (a: any) => {
+    const patient = userMap.get(a.patientId);
+    const apptMs = (a.appointmentDate as any).epochMilliseconds;
     return {
-      id: e.id,
-      queueNumber: e.queueNumber,
-      status: e.status,
+      id: a.id,
+      appointmentId: a.id,
+      tokenNumber: a.tokenNumber,
+      queueNumber: a.tokenNumber,
+      status: a.status,
       patientName: patient?.name ?? "Unknown",
-      patientId: patient?.id ?? null,
-      appointmentId: e.appointmentId,
-      checkedInAt: e.checkedInAt,
-      calledAt: e.calledAt,
-      startedAt: e.startedAt,
-      completedAt: e.completedAt,
+      patientId: a.patientId,
+      appointmentTime: new Date(apptMs).toISOString(),
+      checkedInAt: null,
+      calledAt: null,
+      startedAt: null,
+      completedAt: null,
     };
-  });
+  };
+
+  const data = sorted.map(toRow);
 
   const currentServing =
-    data.find((e) => e.status === "CALLED" || e.status === "IN_PROGRESS") ?? null;
-  const waiting = data.filter((e) => e.status === "WAITING");
+    data.find((e) => e.status === "IN_PROGRESS") ?? null;
+  const waiting = data.filter((e) =>
+    ["BOOKED", "CHECKED_IN", "WAITING"].includes(e.status)
+  );
   const completed = data.filter((e) => e.status === "COMPLETED");
-  const skipped = data.filter((e) => e.status === "SKIPPED");
+  const skipped = data.filter((e) => e.status === "NO_SHOW");
 
   return {
     doctorId,
@@ -64,84 +67,78 @@ export async function getStaffQueue(doctorId: number, dateKey: string) {
   };
 }
 
-export async function completeOnly(doctorId: number, dateKey: string) {
-  const snapshot = await getStaffQueue(doctorId, dateKey);
-  const current = snapshot.currentServing;
-  if (!current) {
-    throw Object.assign(new Error("No one is currently being served"), { status: 400 });
+async function resolveTarget(
+  doctorId: number,
+  dateKey: string,
+  appointmentId?: number
+) {
+  const todays = await loadTodaysAppointments(doctorId, dateKey);
+  if (appointmentId) {
+    const hit = todays.find((a) => a.id === appointmentId);
+    if (hit) return hit;
+    // Fallback: search all appointments in case of date edge cases
+    const all = await db.orm.public.Appointment.where({ doctorId }).all();
+    const fallback = all.find((a) => a.id === appointmentId);
+    if (fallback) return fallback;
+    throw Object.assign(new Error("Appointment not found"), { status: 404 });
   }
+  const serving = todays.find((a) => a.status === "IN_PROGRESS");
+  if (serving) return serving;
+  throw Object.assign(new Error("No one is currently being served"), { status: 400 });
+}
 
-  await db.orm.public.QueueEntry
-    .where({ id: current.id })
-    .update({
-      status: "COMPLETED",
-      completedAt: Temporal.Now.instant(),
-    });
-
-  await logQueueEvent(current.id, "COMPLETED");
+export async function completeOnly(
+  doctorId: number,
+  dateKey: string,
+  appointmentId?: number
+) {
+  const target = await resolveTarget(doctorId, dateKey, appointmentId);
 
   await db.orm.public.Appointment
-    .where({ id: current.appointmentId })
+    .where({ id: target.id })
     .update({ status: "COMPLETED" });
 
   const updated = await getStaffQueue(doctorId, dateKey);
   broadcastQueueUpdate(doctorId, dateKey, updated);
-  return updated;
+
+  return {
+    completed: target.id,
+    tokenNumber: target.tokenNumber,
+    queue: updated,
+  };
 }
 
-export async function skipCurrent(doctorId: number, dateKey: string) {
-  const snapshot = await getStaffQueue(doctorId, dateKey);
-  const current = snapshot.currentServing;
-  if (!current) {
-    throw Object.assign(new Error("No one is currently being served"), { status: 400 });
-  }
-
-  await db.orm.public.QueueEntry
-    .where({ id: current.id })
-    .update({ status: "SKIPPED" });
-
-  await logQueueEvent(current.id, "SKIPPED");
+export async function skipCurrent(
+  doctorId: number,
+  dateKey: string,
+  appointmentId?: number
+) {
+  const target = await resolveTarget(doctorId, dateKey, appointmentId);
 
   await db.orm.public.Appointment
-    .where({ id: current.appointmentId })
+    .where({ id: target.id })
     .update({ status: "NO_SHOW" });
-
-  const next = snapshot.waiting[0];
-  if (next) {
-    await db.orm.public.QueueEntry
-      .where({ id: next.id })
-      .update({
-        status: "CALLED",
-        calledAt: Temporal.Now.instant(),
-      });
-
-    await logQueueEvent(next.id, "CALLED", { queueNumber: next.queueNumber });
-
-    await db.orm.public.Appointment
-      .where({ id: next.appointmentId })
-      .update({ status: "IN_PROGRESS" });
-  }
 
   const updated = await getStaffQueue(doctorId, dateKey);
   broadcastQueueUpdate(doctorId, dateKey, updated);
-  return updated;
+
+  return {
+    skipped: target.id,
+    tokenNumber: target.tokenNumber,
+    queue: updated,
+  };
 }
 
-export async function startService(doctorId: number, dateKey: string) {
-  const snapshot = await getStaffQueue(doctorId, dateKey);
-  const current = snapshot.currentServing;
-  if (!current) {
-    throw Object.assign(new Error("No one is currently being called"), { status: 400 });
-  }
+export async function startService(
+  doctorId: number,
+  dateKey: string,
+  appointmentId?: number
+) {
+  const target = await resolveTarget(doctorId, dateKey, appointmentId);
 
-  await db.orm.public.QueueEntry
-    .where({ id: current.id })
-    .update({
-      status: "IN_PROGRESS",
-      startedAt: Temporal.Now.instant(),
-    });
-
-  await logQueueEvent(current.id, "STARTED");
+  await db.orm.public.Appointment
+    .where({ id: target.id })
+    .update({ status: "IN_PROGRESS" });
 
   const updated = await getStaffQueue(doctorId, dateKey);
   broadcastQueueUpdate(doctorId, dateKey, updated);

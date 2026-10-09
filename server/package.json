@@ -16,6 +16,7 @@
     "seed": "tsx src/scripts/seed.ts",
     "seed:users": "tsx src/scripts/seed-users.ts",
     "seed:demo": "tsx src/scripts/seed-demo.ts",
+    "seed:day": "tsx src/scripts/seed-day.ts",
     "contract:emit": "prisma contract emit",
     "db:init": "prisma db init",
     "db:status": "prisma migration status"

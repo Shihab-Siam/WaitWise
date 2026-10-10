@@ -10,6 +10,7 @@ import AnnouncementBanner from "../components/common/AnnouncementBanner";
 type Appointment = {
   id: number;
   tokenNumber: number;
+  shift?: "MORNING" | "NIGHT";
   appointmentDate: string;
   status: string;
   liveStatus: string;
@@ -271,8 +272,16 @@ export default function PatientHomeScreen({
                       {a.liveStatus === "SERVING" ? "Your turn" : "Estimated wait"}
                     </Text>
                     <Text style={{ fontSize: 24, fontWeight: "700", color: st.fg }}>
-                      {a.liveStatus === "SERVING" ? "Now" : formatWait(a.predictedMinutes)}
-                    </Text>
+		      {a.liveStatus === "SERVING"
+		        ? "Now"
+		        : a.predictedMinutes != null
+		          ? formatWait(a.predictedMinutes)
+		          : a.shift === "NIGHT"
+		            ? "Tonight"
+		            : a.position === 1
+		              ? "You're first"
+		              : "—"}
+		    </Text>
                     {a.position && a.totalForDay && (
                       <Text style={{ fontSize: 11, color: "#9CA3AF", marginTop: 2 }}>
                         Position {a.position} of {a.totalForDay}

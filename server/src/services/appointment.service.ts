@@ -5,33 +5,40 @@ type BookInput = {
   doctorId: number;
   clinicId: number;
   appointmentDate: string;
+  shift?: "MORNING" | "NIGHT";
 };
+
+function localDayKey(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
 
 export async function bookAppointment(patientId: number, input: BookInput) {
   const doctor = await db.orm.public.Doctor.where({ id: input.doctorId }).first();
   if (!doctor) {
     throw Object.assign(new Error("Doctor not found"), { status: 404 });
   }
-
   if (doctor.clinicId !== input.clinicId) {
     throw Object.assign(new Error("Doctor does not belong to that clinic"), { status: 400 });
   }
 
   const appointmentDate = Temporal.Instant.from(input.appointmentDate);
+  const apptMs = (appointmentDate as any).epochMilliseconds;
+  const shift = input.shift ?? "MORNING";
 
   const existing = await db.orm.public.Appointment
     .where({ doctorId: input.doctorId })
     .all();
 
-  const sameDayTokens = existing.filter((a) => {
+  const sameDaySameShift = existing.filter((a) => {
     const aMs = (a.appointmentDate as any).epochMilliseconds;
-    const bMs = (appointmentDate as any).epochMilliseconds;
-    const aDay = new Date(aMs).toISOString().slice(0, 10);
-    const bDay = new Date(bMs).toISOString().slice(0, 10);
-    return aDay === bDay;
+    return (
+      localDayKey(aMs) === localDayKey(apptMs) &&
+      ((a as any).shift ?? "MORNING") === shift
+    );
   });
 
-  const tokenNumber = sameDayTokens.length + 1;
+  const tokenNumber = sameDaySameShift.length + 1;
 
   const appointment = await db.orm.public.Appointment.create({
     patientId,
@@ -40,7 +47,7 @@ export async function bookAppointment(patientId: number, input: BookInput) {
     appointmentDate,
     tokenNumber,
     status: "BOOKED",
-    shift: parsed.shift ?? "MORNING",
+    shift,
   } as any);
 
   return appointment;
@@ -48,22 +55,13 @@ export async function bookAppointment(patientId: number, input: BookInput) {
 
 export async function listMyAppointments(patientId: number, page = 1, limit = 10) {
   const skip = (page - 1) * limit;
-
   const all = await db.orm.public.Appointment
     .where({ patientId })
     .orderBy((a) => a.appointmentDate.desc())
     .all();
-
   const total = all.length;
   const paged = all.slice(skip, skip + limit);
-
-  return {
-    data: paged,
-    page,
-    limit,
-    total,
-    totalPages: Math.ceil(total / limit),
-  };
+  return { data: paged, page, limit, total, totalPages: Math.ceil(total / limit) };
 }
 
 export async function getAppointmentById(id: number) {
@@ -74,7 +72,11 @@ export async function getAppointmentById(id: number) {
   return appointment;
 }
 
-export async function listMyAppointmentsWithLive(patientId: number, page = 1, limit = 20) {
+export async function listMyAppointmentsWithLive(
+  patientId: number,
+  page = 1,
+  limit = 20
+) {
   const skip = (page - 1) * limit;
 
   const all = await db.orm.public.Appointment
@@ -94,7 +96,6 @@ export async function listMyAppointmentsWithLive(patientId: number, page = 1, li
   const doctors = await db.orm.public.Doctor.all();
   const doctorMap = new Map(doctors.map((d) => [d.id, d]));
 
-  // Group today's appointments by doctor for status computation
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const todayMs = today.getTime();
@@ -112,7 +113,6 @@ export async function listMyAppointmentsWithLive(patientId: number, page = 1, li
     const clinic = clinicMap.get(a.clinicId);
     const patient = userMap.get(a.patientId);
 
-    // Compute live status only if appointment is today and not cancelled/completed
     let live: any = null;
     if (doctor && a.status !== "CANCELLED") {
       const ms = (a.appointmentDate as any).epochMilliseconds;
@@ -131,6 +131,7 @@ export async function listMyAppointmentsWithLive(patientId: number, page = 1, li
     return {
       id: a.id,
       tokenNumber: a.tokenNumber,
+      shift: (a as any).shift ?? "MORNING",
       appointmentDate: a.appointmentDate,
       status: a.status,
       liveStatus: live?.liveStatus ?? a.status,
@@ -152,16 +153,12 @@ export async function listMyAppointmentsWithLive(patientId: number, page = 1, li
             visitEndMinute: doctor.visitEndMinute,
           }
         : null,
-      clinic: clinic ? { id: clinic.id, name: clinic.name, address: clinic.address } : null,
+      clinic: clinic
+        ? { id: clinic.id, name: clinic.name, address: clinic.address }
+        : null,
       patientName: patient?.name ?? null,
     };
   });
 
-  return {
-    data: enriched,
-    page,
-    limit,
-    total,
-    totalPages: Math.ceil(total / limit),
-  };
+  return { data: enriched, page, limit, total, totalPages: Math.ceil(total / limit) };
 }

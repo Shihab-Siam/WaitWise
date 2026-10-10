@@ -105,11 +105,9 @@ export default function DoctorQueueScreen({
   const myShift = myToken?.shift;
 
   const visibleTokens = data.tokens.filter((t) => {
-    // Hide tokens after me
+    if (myToken && myShift && t.shift !== myShift) return false;
     if (myToken && t.tokenNumber > myToken.tokenNumber) return false;
-    // Hide anyone whose turn is over
     if (DONE_STATUSES.includes(t.liveStatus)) return false;
-    // If I don't have a token here, only show active ones
     if (!myToken) {
       return ["SERVING", "WAITING", "CHECKED_IN", "BOOKED"].includes(t.liveStatus);
     }

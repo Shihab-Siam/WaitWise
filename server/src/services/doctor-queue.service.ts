@@ -35,11 +35,13 @@ export async function getDoctorQueueForPatient(
       return aMs - bMs;
     })
     .map((a) => {
-      const live = computeLiveStatus(
-        a.id,
-        doctorId,
-        doctor.visitStartMinute ?? 540,
-        todayAppts
+      live = computeLiveStatus(
+	 a.id,
+	 a.doctorId,
+	 (a as any).shift === "NIGHT"
+	   ? ((doctor as any).nightStartMinute ?? 1140) + delayByShift.NIGHT
+	   : (doctor.visitStartMinute ?? 540) + delayByShift.MORNING,
+	 todayAppointments
       );
 
       const isMe = a.patientId === currentUserId;

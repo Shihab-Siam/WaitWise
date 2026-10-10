@@ -20,10 +20,12 @@ export async function getStaffQueueV2(doctorId: number) {
 
   const todayAppts = all
     .filter((a) => {
+      if (a.doctorId !== doctorId) return false;
+      if (a.status === "CANCELLED") return false;
       const ms = (a.appointmentDate as any).epochMilliseconds;
       const d = new Date(ms);
       d.setHours(0, 0, 0, 0);
-      return d.getTime() === today && a.doctorId === doctorId;
+      return d.getTime() === today;
     })
     .sort((a, b) => {
       const aMs = (a.appointmentDate as any).epochMilliseconds;
@@ -35,11 +37,17 @@ export async function getStaffQueueV2(doctorId: number) {
   const userMap = new Map(users.map((u) => [u.id, u]));
 
   const tokens = todayAppts.map((a) => {
+    const shift = ((a as any).shift ?? "MORNING") as "MORNING" | "NIGHT";
+    const startMinute =
+      shift === "NIGHT"
+        ? ((doctor as any).nightStartMinute ?? 1140)
+        : (doctor.visitStartMinute ?? 540);
+
     const live = computeLiveStatus(
       a.id,
-      doctorId,
-      doctor.visitStartMinute ?? 540,
-      all
+      a.doctorId,
+      startMinute,
+      todayAppts
     );
 
     const patient = userMap.get(a.patientId);
@@ -48,6 +56,7 @@ export async function getStaffQueueV2(doctorId: number) {
     return {
       appointmentId: a.id,
       tokenNumber: a.tokenNumber,
+      shift,
       patientName: patient?.name ?? "Unknown",
       patientPhone: patient?.phone ?? null,
       appointmentTime: apptDate.toISOString(),

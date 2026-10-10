@@ -108,6 +108,16 @@ export async function listMyAppointmentsWithLive(
     return d.getTime() === todayMs;
   });
 
+// Compute today's per-shift delay from DelayReports
+  const delayReports = await db.orm.public.DelayReport.all();
+  const delayByShift: Record<string, number> = { MORNING: 0, NIGHT: 0 };
+  for (const r of delayReports) {
+    const appt = todayAppointments.find((x) => x.id === (r as any).appointmentId);
+    if (!appt) continue;
+    const sh = (appt as any).shift ?? "MORNING";
+    delayByShift[sh] += r.delayMinutes;
+  }
+
   const enriched = paged.map((a) => {
     const doctor = doctorMap.get(a.doctorId);
     const clinic = clinicMap.get(a.clinicId);
@@ -119,12 +129,14 @@ export async function listMyAppointmentsWithLive(
       const d = new Date(ms);
       d.setHours(0, 0, 0, 0);
       if (d.getTime() === todayMs) {
-        live = computeLiveStatus(
-          a.id,
-          a.doctorId,
-          doctor.visitStartMinute ?? 540,
-          todayAppointments
-        );
+       live = computeLiveStatus(
+	  a.id,
+	  a.doctorId,
+	  (a as any).shift === "NIGHT"
+	    ? ((doctor as any).nightStartMinute ?? 1140) + delayByShift.NIGHT
+	    : (doctor.visitStartMinute ?? 540) + delayByShift.MORNING,
+	  todayAppointments
+	);
       }
     }
 

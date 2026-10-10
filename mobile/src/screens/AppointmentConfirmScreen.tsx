@@ -122,14 +122,24 @@ export default function AppointmentConfirmScreen({
           <Text style={{ color: "#2563EB", fontSize: 12 }}>
             Room {appointment.doctor?.roomNumber} · ৳{appointment.doctor?.serviceCharge}
           </Text>
-          {appointment.doctor?.visitStartMinute != null &&
-            appointment.doctor?.visitEndMinute != null && (
-              <Text style={{ color: "#6B7280", fontSize: 12, marginTop: 6 }}>
-                🕒 Doctor visits from{" "}
-                {formatMinutes(appointment.doctor.visitStartMinute)} to{" "}
-                {formatMinutes(appointment.doctor.visitEndMinute)}
-              </Text>
-            )}
+	{(() => {
+	  const isNight = appointment?.shift === "NIGHT";
+	  const start = isNight
+	    ? appointment?.doctor?.nightStartMinute ?? null
+	    : appointment?.doctor?.visitStartMinute ?? null;
+	  const end = isNight
+	    ? appointment?.doctor?.nightEndMinute ?? null
+	    : appointment?.doctor?.visitEndMinute ?? null;
+	
+	  if (start == null || end == null) return null;
+
+	  return (
+	    <Text style={{ color: "#6B7280", fontSize: 13, marginTop: 4 }}>
+	      {isNight ? "🌙 Night shift" : "☀️ Morning shift"} ·{" "}
+	      {formatMinutes(start)} – {formatMinutes(end)}
+	    </Text>
+	  );
+	})()}
         </MotiView>
 
         {/* Live status */}

@@ -13,7 +13,7 @@ export type LiveStatusResult = {
   doctorStartsAtMs: number;
 };
 
-const PER_PATIENT_MIN = 15;
+const PER_PATIENT_MIN = 12;
 
 export function computeLiveStatus(
   appointmentId: number,
@@ -22,18 +22,9 @@ export function computeLiveStatus(
   allTodayAppointments: any[],
   nowMs: number = Date.now()
 ): LiveStatusResult {
-  const queue = allTodayAppointments
-    .filter((a) => a.doctorId === doctorId && a.status !== "CANCELLED")
-    .sort((a, b) => {
-      const aMs = (a.appointmentDate as any).epochMilliseconds;
-      const bMs = (b.appointmentDate as any).epochMilliseconds;
-      return aMs - bMs;
-    });
+  const me = allTodayAppointments.find((a) => a.id === appointmentId);
 
-  const myIndex = queue.findIndex((a) => a.id === appointmentId);
-  const totalForDay = queue.length;
-
-  if (myIndex === -1) {
+  if (!me) {
     return {
       delaySeconds: 0,
       liveStatus: "BOOKED",
@@ -44,12 +35,23 @@ export function computeLiveStatus(
     };
   }
 
-  const me = queue[myIndex];
+  const myShift = (me as any).shift ?? "MORNING";
+
+  const queue = allTodayAppointments
+    .filter((a) => a.doctorId === doctorId && a.status !== "CANCELLED")
+    .filter((a) => ((a as any).shift ?? "MORNING") === myShift)
+    .sort((a, b) => {
+      const aMs = (a.appointmentDate as any).epochMilliseconds;
+      const bMs = (b.appointmentDate as any).epochMilliseconds;
+      return aMs - bMs;
+    });
+
+  const myIndex = queue.findIndex((a) => a.id === appointmentId);
+  const totalForDay = queue.length;
   const myTurnMs = (me.appointmentDate as any).epochMilliseconds;
   const doctorStartMs = todayAtMinutes(doctorVisitStartMinute);
   const doctorArrived = nowMs >= doctorStartMs;
 
-  // ── Status driven by staff actions first ──
   let status: LiveStatusResult["liveStatus"];
 
   switch (me.status) {
@@ -68,30 +70,23 @@ export function computeLiveStatus(
       break;
     case "BOOKED":
     default: {
-      // No staff action yet — infer from time
       if (!doctorArrived) {
         status = "BOOKED";
       } else if (myTurnMs > nowMs + 60 * 60 * 1000) {
-        // More than 1 hour away
         status = "BOOKED";
-      } else if (myTurnMs > nowMs) {
-        // Within the next hour, doctor has arrived
-        status = "WAITING";
       } else {
-        // Past the scheduled time — overdue
-        const earlierPending = queue
-          .slice(0, myIndex)
-          .filter((a) => a.status !== "COMPLETED" && a.status !== "NO_SHOW");
-        status = earlierPending.length === 0 ? "SERVING" : "WAITING";
+        status = "WAITING";
       }
     }
   }
 
-  // ── Delay: pending patients ahead × 15 min ──
   const earlierPending = queue
     .slice(0, myIndex)
     .filter(
-      (a) => a.status !== "COMPLETED" && a.status !== "NO_SHOW" && a.status !== "CANCELLED"
+      (a) =>
+        a.status !== "COMPLETED" &&
+        a.status !== "NO_SHOW" &&
+        a.status !== "CANCELLED"
     );
   const delaySec =
     status === "SERVING" || status === "COMPLETED"

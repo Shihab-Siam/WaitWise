@@ -62,8 +62,11 @@ export default function DoctorQueueScreen({
   const load = useCallback(async () => {
     try {
       const res = await api.get(`/api/queue/doctor/${doctorId}/today`);
+      console.log("[queue] got", res.data?.tokens?.length, "tokens");
       setData(res.data);
-    } catch {}
+    } catch (err: any) {
+      console.log("[queue] error", err?.response?.status, err?.response?.data);
+    }
   }, [doctorId]);
 
   useEffect(() => {
@@ -101,15 +104,18 @@ export default function DoctorQueueScreen({
   }
 
   const myToken = data.tokens.find((t) => t.isMe);
+  const myShift = (myToken as any)?.shift;
+
   const DONE_STATUSES = ["COMPLETED", "CANCELLED", "NO_SHOW", "SKIPPED"];
-  const myShift = myToken?.shift;
 
   const visibleTokens = data.tokens.filter((t) => {
-    if (myToken && myShift && t.shift !== myShift) return false;
+    if (myToken && myShift && (t as any).shift !== myShift) return false;
     if (myToken && t.tokenNumber > myToken.tokenNumber) return false;
     if (DONE_STATUSES.includes(t.liveStatus)) return false;
     if (!myToken) {
-      return ["SERVING", "WAITING", "CHECKED_IN", "BOOKED"].includes(t.liveStatus);
+      return ["SERVING", "WAITING", "CHECKED_IN", "BOOKED"].includes(
+        t.liveStatus
+      );
     }
     return true;
   });

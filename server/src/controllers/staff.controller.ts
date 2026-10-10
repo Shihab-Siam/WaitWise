@@ -88,8 +88,53 @@ export async function callNext(req: Request, res: Response, next: NextFunction) 
     const parsed = querySchema.parse(req.query);
     await assertCanManage((req as any).user.sub, parsed.doctorId);
     const dateKey = parsed.date ?? todayKey();
-    const staffId = (req as any).user.sub;
-    await queueService.advanceQueue(parsed.doctorId, dateKey, staffId);
+
+    const todayLocal = new Date();
+    todayLocal.setHours(0, 0, 0, 0);
+    const todayMs = todayLocal.getTime();
+
+    const all = await db.orm.public.Appointment
+      .where({ doctorId: parsed.doctorId })
+      .all();
+
+    const todays = all
+      .filter((a) => {
+        const ms = (a.appointmentDate as any).epochMilliseconds;
+        const d = new Date(ms);
+        d.setHours(0, 0, 0, 0);
+        return d.getTime() === todayMs && a.status !== "CANCELLED";
+      })
+      .sort((a, b) => a.tokenNumber - b.tokenNumber);
+
+    // Complete whoever is IN_PROGRESS
+    const current = todays.find((a) => a.status === "IN_PROGRESS");
+    if (current) {
+      await db.orm.public.Appointment
+        .where({ id: current.id })
+        .update({ status: "COMPLETED" });
+    }
+
+    // Promote the next BOOKED / CHECKED_IN / WAITING
+    const nextUp = todays.find(
+      (a) =>
+        a.id !== current?.id &&
+        ["BOOKED", "CHECKED_IN", "WAITING"].includes(a.status)
+    );
+
+    if (nextUp) {
+      await db.orm.public.Appointment
+        .where({ id: nextUp.id })
+        .update({ status: "IN_PROGRESS" });
+
+      await notificationService.notifyUser({
+        userId: nextUp.patientId,
+        appointmentId: nextUp.id,
+        title: "It's your turn",
+        body: `Token #${nextUp.tokenNumber} — please come to the doctor's room within 5 minutes.`,
+        type: "YOUR_TURN",
+      });
+    }
+
     const full = await staffService.getStaffQueue(parsed.doctorId, dateKey);
     res.json(full);
   } catch (err) {
@@ -110,14 +155,14 @@ export async function completeOnly(req: Request, res: Response, next: NextFuncti
       body.appointmentId
     );
 
-    // Find the next waiting appointment (excluding the one just completed)
-    const all = await db.orm.public.Appointment
-      .where({ doctorId: parsed.doctorId })
-      .all();
-
+    // Find next waiting, excluding the one just completed
     const todayLocal = new Date();
     todayLocal.setHours(0, 0, 0, 0);
     const todayMs = todayLocal.getTime();
+
+    const all = await db.orm.public.Appointment
+      .where({ doctorId: parsed.doctorId })
+      .all();
 
     const waiting = all
       .filter((a) => {
@@ -126,29 +171,17 @@ export async function completeOnly(req: Request, res: Response, next: NextFuncti
         d.setHours(0, 0, 0, 0);
         return d.getTime() === todayMs;
       })
+      .filter((a) => a.id !== body.appointmentId)
       .filter((a) => ["BOOKED", "CHECKED_IN", "WAITING"].includes(a.status))
       .sort((a, b) => a.tokenNumber - b.tokenNumber);
 
-    // Notify the next patient "come now"
     if (waiting[0]) {
       await notificationService.notifyUser({
         userId: waiting[0].patientId,
         appointmentId: waiting[0].id,
-        title: "Your turn is next",
-        body: `Token #${waiting[0].tokenNumber} — please come to the doctor's room within 5 minutes.`,
+        title: "You're next",
+        body: `Token #${waiting[0].tokenNumber} — please be ready, the doctor will call you in about 5 minutes.`,
         type: "YOUR_TURN",
-      });
-    }
-
-    // Notify everyone else their ETA changed
-    const others = waiting.slice(1);
-    for (const a of others) {
-      await notificationService.notifyUser({
-        userId: a.patientId,
-        appointmentId: a.id,
-        title: "Queue moved forward",
-        body: "Check your updated wait time — the queue is moving.",
-        type: "QUEUE_UPDATED",
       });
     }
 
@@ -225,14 +258,16 @@ export async function addWalkIn(req: Request, res: Response, next: NextFunction)
       role: "PATIENT",
     });
 
-    const apptMs = todayMs + (doctor.visitStartMinute ?? 540) * 60 * 1000;
-
+    const apptMs = Date.now() + 5 * 60 * 1000;
+    const currentMinute = new Date().getHours() * 60 + new Date().getMinutes();
+    const shift = currentMinute < 15 * 60 ? "MORNING" : "NIGHT";
     const appointment = await db.orm.public.Appointment.create({
       patientId: patient.id,
       doctorId: parsed.doctorId,
       clinicId: doctor.clinicId,
       appointmentDate: Temporal.Instant.fromEpochMilliseconds(apptMs),
       tokenNumber: nextToken,
+      shift: "NIGHT",       // or infer from current time
       status: "BOOKED",
       // If you added isWalkIn to the contract, keep this line:
       isWalkIn: true,

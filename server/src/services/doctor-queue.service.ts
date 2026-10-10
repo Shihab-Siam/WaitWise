@@ -35,15 +35,18 @@ export async function getDoctorQueueForPatient(
       return aMs - bMs;
     })
     .map((a) => {
-      live = computeLiveStatus(
-	 a.id,
-	 a.doctorId,
-	 (a as any).shift === "NIGHT"
-	   ? ((doctor as any).nightStartMinute ?? 1140) + delayByShift.NIGHT
-	   : (doctor.visitStartMinute ?? 540) + delayByShift.MORNING,
-	 todayAppointments
-      );
+      const shift = ((a as any).shift ?? "MORNING") as "MORNING" | "NIGHT";
+      const startMinute =
+        shift === "NIGHT"
+          ? ((doctor as any).nightStartMinute ?? 1140)
+          : (doctor.visitStartMinute ?? 540);
 
+      const live = computeLiveStatus(
+        a.id,
+        doctorId,
+        startMinute,
+        todayAppts
+      );
       const isMe = a.patientId === currentUserId;
 
       // Privacy rule: only the current user sees their own delay

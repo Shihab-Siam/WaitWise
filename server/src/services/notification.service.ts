@@ -1,5 +1,5 @@
 import { db } from "../prisma/db.ts";
-import { getIo } from "../socket/index.ts"; // adjust to your socket export path
+import { getIo } from "../socket/index.ts";
 
 type NotifyInput = {
   userId: number;
@@ -19,17 +19,18 @@ export async function notifyUser(input: NotifyInput) {
     read: false,
   } as any);
 
-  // Fire and forget socket emit
   try {
     const io = getIo();
-    io.to(`user:${input.userId}`).emit("notification:new", {
-      id: record.id,
-      title: input.title,
-      body: input.body,
-      type: input.type,
-      appointmentId: input.appointmentId ?? null,
-      createdAt: new Date().toISOString(),
-    });
+    if (io) {
+      io.to(`user:${input.userId}`).emit("notification:new", {
+        id: record.id,
+        title: input.title,
+        body: input.body,
+        type: input.type,
+        appointmentId: input.appointmentId ?? null,
+        createdAt: new Date().toISOString(),
+      });
+    }
   } catch (err) {
     console.warn("[notify] socket emit failed:", (err as Error).message);
   }
@@ -43,10 +44,12 @@ export async function notifyDoctorQueue(
   input: Omit<NotifyInput, "userId">
 ) {
   const appts = await db.orm.public.Appointment.where({ doctorId }).all();
+
   const todays = appts.filter((a) => {
     const ms = (a.appointmentDate as any).epochMilliseconds;
     return new Date(ms).toISOString().slice(0, 10) === dateKey;
   });
+
   const active = todays.filter((a) =>
     ["BOOKED", "CHECKED_IN", "WAITING", "IN_PROGRESS"].includes(a.status)
   );

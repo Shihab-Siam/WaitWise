@@ -35,9 +35,10 @@ export function initSocket(server: HttpServer) {
     console.log(`🔌 socket connected: ${s.id} (user ${userId})`);
 
     // ── Auto-join the user's personal room for notifications ──
-    if (userId) {
-      socket.join(`user:${userId}`);
-    }
+	if (userId) {
+	  socket.join(`user:${userId}`);
+	  console.log("✅ joined room user:" + userId);
+	}
 
     socket.on("queue:join", ({ doctorId, date }: { doctorId: number; date: string }) => {
       socket.join(roomName(doctorId, date));

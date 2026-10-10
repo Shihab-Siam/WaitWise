@@ -381,7 +381,7 @@ export default function BookingScreen({
 
                   return (
                     <Pressable
-                      key={slot.key}
+                      key={`${slot.shift}-${slot.key}`}
                       onPress={() => !disabled && setTimeSlot(slot)}
                       disabled={disabled}
                       style={{

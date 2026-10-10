@@ -3,9 +3,11 @@ import { View, Text, Pressable, ScrollView, ActivityIndicator, RefreshControl } 
 import { api } from "../api/client";
 
 type Token = {
+  appointmentId: number;
   tokenNumber: number;
   liveStatus: string;
   isMe: boolean;
+  shift: "MORNING" | "NIGHT";
   delaySeconds?: number;
   position?: number;
   totalForDay?: number;
@@ -100,6 +102,7 @@ export default function DoctorQueueScreen({
 
   const myToken = data.tokens.find((t) => t.isMe);
   const DONE_STATUSES = ["COMPLETED", "CANCELLED", "NO_SHOW", "SKIPPED"];
+  const myShift = myToken?.shift;
 
   const visibleTokens = data.tokens.filter((t) => {
     // Hide tokens after me
@@ -170,7 +173,7 @@ export default function DoctorQueueScreen({
           const st = statusStyle(t.liveStatus, t.isMe);
           return (
             <View
-              key={t.tokenNumber}
+              key={t.appointmentId}
               style={{
                 backgroundColor: "white",
                 padding: 14,

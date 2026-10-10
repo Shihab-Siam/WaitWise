@@ -46,6 +46,7 @@ export async function getDoctorQueueForPatient(
 
       // Privacy rule: only the current user sees their own delay
       return {
+	appointmentId: a.id,
         tokenNumber: a.tokenNumber,
         liveStatus: live.liveStatus,
         isMe,

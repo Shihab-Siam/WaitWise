@@ -1,0 +1,390 @@
+// use prisma-8
+
+// ═══════════════════════════════════════════════════════════════
+// WaitWise — Data Contract
+// After editing:  npx prisma contract emit   →   npx prisma db init
+// ═══════════════════════════════════════════════════════════════
+
+// ─── Enums ────────────────────────────────────────────────────
+
+enum AppointmentStatus {
+  BOOKED
+  CHECKED_IN
+  WAITING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum ConsultationStatus {
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum DelayReportStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+  RESOLVED
+}
+
+enum QueueStatus {
+  WAITING
+  CALLED
+  IN_PROGRESS
+  COMPLETED
+  SKIPPED
+  CANCELLED
+}
+
+enum QueueEventType {
+  CHECKED_IN
+  CALLED
+  STARTED
+  COMPLETED
+  SKIPPED
+  CANCELLED
+}
+
+enum ReactionType {
+  LIKE
+  DISLIKE
+}
+
+enum UserRole {
+  PATIENT
+  STAFF
+  ADMIN
+}
+
+enum VerificationType {
+  EMAIL
+  PHONE
+}
+
+enum Shift {
+  MORNING
+  NIGHT
+}
+
+// ─── User ─────────────────────────────────────────────────────
+
+model User {
+  id            Int      @id @default(autoincrement())
+  email         String   @unique
+  username      String   @unique
+  passwordHash  String
+  name          String
+  phone         String?
+  role          UserRole @default(PATIENT)
+  emailVerified Boolean  @default(false)
+  phoneVerified Boolean  @default(false)
+  createdAt     temporal.createdAt()
+  updatedAt     temporal.updatedAt()
+
+  appointments     Appointment[]
+  posts            Post[]
+  comments         Comment[]
+  reactions        Reaction[]
+  ratings          Rating[]
+  consultations    Consultation[]
+  delayReports     DelayReport[]
+  announcements    Announcement[]
+  verifications    Verification[]
+  staffAssignments StaffAssignment[]
+  notifications    Notification[]
+}
+
+// ─── Clinic ───────────────────────────────────────────────────
+
+model Clinic {
+  id           Int      @id @default(autoincrement())
+  name         String
+  address      String
+  phone        String?
+  latitude     Float?
+  longitude    Float?
+  category     String?
+  area         String?
+  generalHours String?
+  notes        String?
+  rating       Float?
+  ratingCount  Int?
+  createdAt    temporal.createdAt()
+  updatedAt    temporal.updatedAt()
+
+  doctors          Doctor[]
+  appointments     Appointment[]
+  announcements    Announcement[]
+  staffAssignments StaffAssignment[]
+  media            Media[]
+}
+
+// ─── Doctor ───────────────────────────────────────────────────
+
+model Doctor {
+  id                   Int      @id @default(autoincrement())
+  clinicId             Int
+  name                 String
+  specialization       String?
+  phone                String?
+  roomNumber           String?
+  experienceYears      Int?
+  education            String?
+  designation          String?
+  visitingDays         String?
+  offDay               String?
+  serviceCharge        Int      @default(0)
+  feeNote              String?
+  visitStartMinute     Int      @default(540)    // morning start — 09:00
+  visitEndMinute       Int      @default(780)    // morning end   — 13:00
+  nightStartMinute     Int?     @default(1200)   // night start   — 20:00
+  nightEndMinute       Int?     @default(1380)   // night end     — 23:00
+  walkInPaddingMinutes Int      @default(12)
+  createdAt            temporal.createdAt()
+  updatedAt            temporal.updatedAt()
+
+  clinic           Clinic            @relation(fields: [clinicId], references: [id])
+  appointments     Appointment[]
+  consultations    Consultation[]
+  staffAssignments StaffAssignment[]
+  media            Media[]
+}
+
+// ─── StaffAssignment ──────────────────────────────────────────
+
+model StaffAssignment {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  clinicId  Int
+  doctorId  Int?
+  createdAt temporal.createdAt()
+
+  user   User    @relation(fields: [userId],   references: [id])
+  clinic Clinic  @relation(fields: [clinicId], references: [id])
+  doctor Doctor? @relation(fields: [doctorId], references: [id])
+}
+
+// ─── Appointment ──────────────────────────────────────────────
+
+model Appointment {
+  id              Int               @id @default(autoincrement())
+  patientId       Int
+  doctorId        Int
+  clinicId        Int
+  appointmentDate DateTime
+  tokenNumber     Int
+  status          AppointmentStatus @default(BOOKED)
+  isWalkIn        Boolean           @default(false)
+  shift           Shift             @default(MORNING)
+  createdAt       temporal.createdAt()
+  updatedAt       temporal.updatedAt()
+
+  patient       User          @relation(fields: [patientId], references: [id])
+  doctor        Doctor        @relation(fields: [doctorId],  references: [id])
+  clinic        Clinic        @relation(fields: [clinicId],  references: [id])
+  queueEntry    QueueEntry?
+  consultation  Consultation?
+  delayReports  DelayReport[]
+  notifications Notification[]
+
+  @@unique([doctorId, appointmentDate, tokenNumber])
+}
+
+// ─── QueueEntry ───────────────────────────────────────────────
+
+model QueueEntry {
+  id            Int         @id @default(autoincrement())
+  appointmentId Int         @unique
+  queueNumber   Int
+  status        QueueStatus @default(WAITING)
+  checkedInAt   DateTime?
+  calledAt      DateTime?
+  startedAt     DateTime?
+  completedAt   DateTime?
+  createdAt     temporal.createdAt()
+  updatedAt     temporal.updatedAt()
+
+  appointment Appointment  @relation(fields: [appointmentId], references: [id])
+  events      QueueEvent[]
+  predictions Prediction[]
+}
+
+// ─── QueueEvent ───────────────────────────────────────────────
+
+model QueueEvent {
+  id           Int            @id @default(autoincrement())
+  queueEntryId Int
+  eventType    QueueEventType
+  timestamp    DateTime       @default(now())
+  metadata     String?
+
+  queueEntry QueueEntry @relation(fields: [queueEntryId], references: [id])
+}
+
+// ─── Prediction ───────────────────────────────────────────────
+
+model Prediction {
+  id                 Int      @id @default(autoincrement())
+  queueEntryId       Int
+  predictedMinutes   Int
+  confidence         Float
+  predictedAt        DateTime @default(now())
+  actualMinutes      Int?
+  actualAt           DateTime?
+  userAccuracyRating Int?
+
+  queueEntry QueueEntry @relation(fields: [queueEntryId], references: [id])
+}
+
+// ─── DelayReport ──────────────────────────────────────────────
+
+model DelayReport {
+  id            Int               @id @default(autoincrement())
+  appointmentId Int
+  reportedById  Int
+  delayMinutes  Int
+  reason        String?
+  status        DelayReportStatus @default(PENDING)
+  createdAt     temporal.createdAt()
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id])
+  reportedBy  User        @relation(fields: [reportedById],  references: [id])
+}
+
+// ─── Consultation ─────────────────────────────────────────────
+
+model Consultation {
+  id            Int                @id @default(autoincrement())
+  appointmentId Int                @unique
+  patientId     Int
+  doctorId      Int
+  status        ConsultationStatus @default(IN_PROGRESS)
+  notes         String?
+  startedAt     DateTime?
+  completedAt   DateTime?
+  createdAt     temporal.createdAt()
+  updatedAt     temporal.updatedAt()
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id])
+  patient     User        @relation(fields: [patientId],     references: [id])
+  doctor      Doctor      @relation(fields: [doctorId],      references: [id])
+}
+
+// ─── Announcement ─────────────────────────────────────────────
+
+model Announcement {
+  id          Int       @id @default(autoincrement())
+  clinicId    Int
+  authorId    Int
+  message     String
+  severity    String    @default("INFO")
+  activeUntil DateTime?
+  createdAt   temporal.createdAt()
+
+  clinic Clinic @relation(fields: [clinicId], references: [id])
+  author User   @relation(fields: [authorId], references: [id])
+}
+
+// ─── Community: Post / Comment / Reaction / Rating ────────────
+
+model Post {
+  id        Int      @id @default(autoincrement())
+  authorId  Int
+  content   String
+  createdAt temporal.createdAt()
+  updatedAt temporal.updatedAt()
+
+  author    User       @relation(fields: [authorId], references: [id])
+  comments  Comment[]
+  reactions Reaction[]
+  ratings   Rating[]
+}
+
+model Comment {
+  id        Int      @id @default(autoincrement())
+  postId    Int
+  authorId  Int
+  content   String
+  createdAt temporal.createdAt()
+  updatedAt temporal.updatedAt()
+
+  post      Post       @relation(fields: [postId],   references: [id])
+  author    User       @relation(fields: [authorId], references: [id])
+  reactions Reaction[]
+}
+
+model Reaction {
+  id        Int          @id @default(autoincrement())
+  userId    Int
+  postId    Int?
+  commentId Int?
+  type      ReactionType
+  createdAt temporal.createdAt()
+
+  user    User     @relation(fields: [userId],    references: [id])
+  post    Post?    @relation(fields: [postId],    references: [id])
+  comment Comment? @relation(fields: [commentId], references: [id])
+}
+
+model Rating {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  postId    Int
+  score     Int
+  createdAt temporal.createdAt()
+  updatedAt temporal.updatedAt()
+
+  user User @relation(fields: [userId], references: [id])
+  post Post @relation(fields: [postId], references: [id])
+
+  @@unique([userId, postId])
+}
+
+// ─── Media ────────────────────────────────────────────────────
+
+model Media {
+  id        Int      @id @default(autoincrement())
+  clinicId  Int?
+  doctorId  Int?
+  url       String
+  type      String   // "VIDEO" | "IMAGE"
+  createdAt temporal.createdAt()
+
+  clinic Clinic? @relation(fields: [clinicId], references: [id])
+  doctor Doctor? @relation(fields: [doctorId], references: [id])
+}
+
+// ─── Verification ─────────────────────────────────────────────
+
+model Verification {
+  id        Int              @id @default(autoincrement())
+  userId    Int
+  type      VerificationType
+  codeHash  String
+  expiresAt DateTime
+  verified  Boolean          @default(false)
+  attempts  Int              @default(0)
+  createdAt temporal.createdAt()
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+// ─── Notification ─────────────────────────────────────────────
+
+
+model Notification {
+  id            Int      @id @default(autoincrement())
+  userId        Int
+  appointmentId Int?
+  title         String
+  body          String
+  type          String
+  read          Boolean  @default(false)
+  createdAt     temporal.createdAt()
+
+  user        User         @relation(fields: [userId], references: [id])
+  appointment Appointment? @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+}

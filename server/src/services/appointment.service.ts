@@ -151,6 +151,8 @@ export async function listMyAppointmentsWithLive(
             education: doctor.education,
             visitStartMinute: doctor.visitStartMinute,
             visitEndMinute: doctor.visitEndMinute,
+	    nightStartMinute: (doctor as any).nightStartMinute ?? null,   // ← add
+            nightEndMinute: (doctor as any).nightEndMinute ?? null,       // ← add
           }
         : null,
       clinic: clinic

@@ -30,6 +30,8 @@ type Appointment = {
     education: string | null;
     visitStartMinute: number;
     visitEndMinute: number;
+    nightStartMinute: number | null;   // ← add
+    nightEndMinute: number | null;     // ← add
   } | null;
   clinic: { id: number; name: string; address: string } | null;
 };
@@ -40,6 +42,32 @@ function formatMinutes(min: number) {
   const ampm = h < 12 ? "AM" : "PM";
   const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
   return `${h12}:${m.toString().padStart(2, "0")} ${ampm}`;
+}
+
+function estimateNightWait(a: Appointment): number | null {
+  if (a.predictedMinutes != null) return a.predictedMinutes;
+  if (a.shift !== "NIGHT") return null;
+  if (a.doctor?.nightStartMinute == null) return null;
+
+  // Minutes from now until the doctor's night window opens
+  const now = new Date();
+  const shiftStart = new Date();
+  shiftStart.setHours(
+    Math.floor(a.doctor.nightStartMinute / 60),
+    a.doctor.nightStartMinute % 60,
+    0,
+    0
+  );
+  const minutesToShift = Math.max(
+    0,
+    Math.round((shiftStart.getTime() - now.getTime()) / 60000)
+  );
+
+  // Plus ~12 min per person ahead of you
+  const peopleAhead = Math.max(0, (a.position ?? 1) - 1);
+  const queueDelay = peopleAhead * 12;
+
+  return minutesToShift + queueDelay;
 }
 
 function formatWait(minutes: number | null | undefined): string {
@@ -246,12 +274,17 @@ export default function PatientHomeScreen({
                   {a.doctor?.serviceCharge}
                 </Text>
 
-                {a.doctor?.visitStartMinute != null && a.doctor?.visitEndMinute != null && (
-                  <Text style={{ color: "#6B7280", fontSize: 11, marginTop: 4 }}>
-                    🕒 Visits {formatMinutes(a.doctor.visitStartMinute)} –{" "}
-                    {formatMinutes(a.doctor.visitEndMinute)}
-                  </Text>
-                )}
+                {(() => {
+  const isNight = a.shift === "NIGHT";
+  const start = isNight ? a.doctor?.nightStartMinute : a.doctor?.visitStartMinute;
+  const end   = isNight ? a.doctor?.nightEndMinute   : a.doctor?.visitEndMinute;
+  if (start == null || end == null) return null;
+  return (
+    <Text style={{ color: "#6B7280", fontSize: 11, marginTop: 4 }}>
+      {isNight ? "🕒 Visits [Night shift]" : "🕒 Visits [Morning shift]"} · {formatMinutes(start)} – {formatMinutes(end)}
+    </Text>
+  );
+})()}
 
                 <View
                   style={{
@@ -274,13 +307,12 @@ export default function PatientHomeScreen({
                     <Text style={{ fontSize: 24, fontWeight: "700", color: st.fg }}>
 		      {a.liveStatus === "SERVING"
 		        ? "Now"
-		        : a.predictedMinutes != null
-		          ? formatWait(a.predictedMinutes)
-		          : a.shift === "NIGHT"
-		            ? "Tonight"
-		            : a.position === 1
-		              ? "You're first"
-		              : "—"}
+		        : (() => {
+		            const minutes = estimateNightWait(a);
+		            if (minutes != null) return formatWait(minutes);
+		            if (a.position === 1) return "You're first";
+		            return "—";
+		          })()}
 		    </Text>
                     {a.position && a.totalForDay && (
                       <Text style={{ fontSize: 11, color: "#9CA3AF", marginTop: 2 }}>

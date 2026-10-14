@@ -22,7 +22,11 @@ export function computeLiveStatus(
   allTodayAppointments: any[],
   nowMs: number = Date.now()
 ): LiveStatusResult {
-  const me = allTodayAppointments.find((a) => a.id === appointmentId);
+  const targetId = Number(appointmentId);
+
+  const me = allTodayAppointments.find(
+    (a) => Number(a.id) === targetId
+  );
 
   if (!me) {
     return {
@@ -38,7 +42,7 @@ export function computeLiveStatus(
   const myShift = (me as any).shift ?? "MORNING";
 
   const queue = allTodayAppointments
-    .filter((a) => a.doctorId === doctorId && a.status !== "CANCELLED")
+    .filter((a) => Number(a.doctorId) === Number(doctorId) && a.status !== "CANCELLED")
     .filter((a) => ((a as any).shift ?? "MORNING") === myShift)
     .sort((a, b) => {
       const aMs = (a.appointmentDate as any).epochMilliseconds;
@@ -46,11 +50,19 @@ export function computeLiveStatus(
       return aMs - bMs;
     });
 
-  const myIndex = queue.findIndex((a) => a.id === appointmentId);
+  const myIndex = queue.findIndex((a) => Number(a.id) === targetId);
   const totalForDay = queue.length;
   const myTurnMs = (me.appointmentDate as any).epochMilliseconds;
   const doctorStartMs = todayAtMinutes(doctorVisitStartMinute);
-  const doctorArrived = nowMs >= doctorStartMs;
+  // Doctor is "arrived" if the clock has reached the window OR staff has
+  // started working the queue (any token IN_PROGRESS or COMPLETED today).
+  const anyStaffAction = allTodayAppointments.some(
+    (a) =>
+      Number(a.doctorId) === Number(doctorId) &&
+      ((a as any).shift ?? "MORNING") === myShift &&
+      (a.status === "IN_PROGRESS" || a.status === "COMPLETED")
+  );
+  const doctorArrived = anyStaffAction || nowMs >= doctorStartMs;
 
   let status: LiveStatusResult["liveStatus"];
 
@@ -72,10 +84,10 @@ export function computeLiveStatus(
     default: {
       if (!doctorArrived) {
         status = "BOOKED";
-      } else if (myTurnMs > nowMs + 60 * 60 * 1000) {
-        status = "BOOKED";
       } else {
-        status = "WAITING";
+        const tokenTime = myTurnMs;
+        const withinHour = tokenTime <= nowMs + 60 * 60 * 1000;
+        status = withinHour ? "WAITING" : "BOOKED";
       }
     }
   }
@@ -88,10 +100,11 @@ export function computeLiveStatus(
         a.status !== "NO_SHOW" &&
         a.status !== "CANCELLED"
     );
+
   const delaySec =
     status === "SERVING" || status === "COMPLETED"
       ? 0
-      : earlierPending.length * PER_PATIENT_MIN * 60;
+      : earlierPending.length * 12 * 60;
 
   return {
     delaySeconds: delaySec,

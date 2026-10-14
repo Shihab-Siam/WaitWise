@@ -1,6 +1,7 @@
 import axios from "axios";
 import { API_URL } from "../config";
 import { getToken, clearToken } from "../store/auth";
+console.log("[api] baseURL =", API_URL);
 
 export const api = axios.create({
   baseURL: API_URL,

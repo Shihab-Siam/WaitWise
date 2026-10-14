@@ -427,7 +427,16 @@ export async function reportDelay(req: Request, res: Response, next: NextFunctio
     const user = (req as any).user;
     const parsed = delaySchema.parse(req.body);
 
-    const report = await db.orm.public.DelayReport.create({
+    const appt = await db.orm.public.Appointment
+      .where({ id: parsed.appointmentId })
+      .first();
+    if (!appt) {
+      res.status(404).json({ error: "Appointment not found" });
+      return;
+    }
+
+    // Save the report
+    await db.orm.public.DelayReport.create({
       appointmentId: parsed.appointmentId,
       reportedById: user.sub,
       delayMinutes: parsed.delayMinutes,
@@ -435,7 +444,28 @@ export async function reportDelay(req: Request, res: Response, next: NextFunctio
       status: "VERIFIED",
     });
 
-    res.status(201).json({ report });
+    // Push the doctor's window forward so every remaining ETA shifts
+    const doctor = await db.orm.public.Doctor
+      .where({ id: appt.doctorId })
+      .first();
+    if (doctor) {
+      const shift = ((appt as any).shift ?? "MORNING") as "MORNING" | "NIGHT";
+      if (shift === "NIGHT") {
+        await db.orm.public.Doctor
+          .where({ id: doctor.id })
+          .update({
+            nightStartMinute: ((doctor as any).nightStartMinute ?? 1140) + parsed.delayMinutes,
+          } as any);
+      } else {
+        await db.orm.public.Doctor
+          .where({ id: doctor.id })
+          .update({
+            visitStartMinute: (doctor.visitStartMinute ?? 540) + parsed.delayMinutes,
+          } as any);
+      }
+    }
+
+    res.status(201).json({ ok: true, delayMinutes: parsed.delayMinutes });
   } catch (err) {
     next(err);
   }

@@ -154,19 +154,28 @@ export default function StaffHomeScreen({
     setWalkInPhone("");
   }
 
-  async function submitDelay() {
-    const mins = Number(delayMins);
-    if (!mins || !queue?.tokens[0] || !doctorId) return;
-    await post("/api/staff/report-delay", {
-      appointmentId: queue.tokens[0].appointmentId,
-      delayMinutes: mins,
-      reason: "Doctor running late",
-    });
-    setDelayModal(false);
+async function submitDelay() {
+  const mins = Number(delayMins);
+  if (!mins || !doctorId) return;
+  if (!queue?.tokens?.length) {
+    Alert.alert("No queue", "There is no appointment to attach the delay to.");
+    return;
   }
 
-  const serving = queue?.tokens.find((t) => t.liveStatus === "SERVING");
-  const next = queue?.tokens.find((t) => ["WAITING", "CHECKED_IN", "BOOKED"].includes(t.liveStatus));
+  // Prefer the currently serving token; fall back to the first active one
+  const serving = queue.tokens.find((t) => t.liveStatus === "SERVING");
+  const waiting = queue.tokens.find((t) =>
+    ["WAITING", "BOOKED", "CHECKED_IN"].includes(t.liveStatus)
+  );
+  const target = serving ?? waiting ?? queue.tokens[0];
+
+  await post("/api/staff/report-delay", {
+    appointmentId: target.appointmentId,
+    delayMinutes: mins,
+    reason: "Doctor running late",
+  });
+  setDelayModal(false);
+}
 
   if (loading) return <View style={{ flex: 1, justifyContent: "center" }}><ActivityIndicator /></View>;
 

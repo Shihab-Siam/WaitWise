@@ -7,12 +7,16 @@ const usernameRule = z
   .regex(/^[a-zA-Z0-9_]+$/, "Only letters, numbers, and underscores allowed");
 
 export const registerSchema = z.object({
-  email: z.string().email(),
+  email: z.string().email("Please enter a valid email address"),
   username: usernameRule,
   password: z.string().min(8, "Password must be at least 8 characters").max(72),
-  name: z.string().min(2).max(80),
-  phone: z.string().min(6).max(20).optional(),
-  role: z.enum(["PATIENT", "STAFF", "ADMIN"]).optional(),
+  name: z.string().min(2, "Name must be at least 2 characters").max(80),
+  // This allows the phone to be empty (""), undefined, or a valid 6-20 digit string
+  phone: z.preprocess(
+    (val) => (val === "" || val === null ? undefined : val),
+    z.string().min(6, "Phone must be at least 6 digits").max(20).optional()
+  ),
+  role: z.enum(["PATIENT", "STAFF", "ADMIN"]).default("PATIENT"),
 });
 
 export const loginSchema = z.object({

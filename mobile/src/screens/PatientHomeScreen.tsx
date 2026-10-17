@@ -30,8 +30,8 @@ type Appointment = {
     education: string | null;
     visitStartMinute: number;
     visitEndMinute: number;
-    nightStartMinute: number | null;   // ← add
-    nightEndMinute: number | null;     // ← add
+    nightStartMinute: number | null;
+    nightEndMinute: number | null;
   } | null;
   clinic: { id: number; name: string; address: string } | null;
 };
@@ -49,7 +49,6 @@ function estimateNightWait(a: Appointment): number | null {
   if (a.shift !== "NIGHT") return null;
   if (a.doctor?.nightStartMinute == null) return null;
 
-  // Minutes from now until the doctor's night window opens
   const now = new Date();
   const shiftStart = new Date();
   shiftStart.setHours(
@@ -63,7 +62,6 @@ function estimateNightWait(a: Appointment): number | null {
     Math.round((shiftStart.getTime() - now.getTime()) / 60000)
   );
 
-  // Plus ~12 min per person ahead of you
   const peopleAhead = Math.max(0, (a.position ?? 1) - 1);
   const queueDelay = peopleAhead * 12;
 
@@ -98,6 +96,8 @@ function statusColor(status: string): { bg: string; fg: string; label: string } 
   }
 }
 
+const PAGE_SIZE = 5;
+
 export default function PatientHomeScreen({
   onLogout,
   onBook,
@@ -113,16 +113,22 @@ export default function PatientHomeScreen({
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
 
   const load = useCallback(async () => {
     try {
-      const { data } = await api.get("/api/appointments/my?page=1&limit=20");
-// After `const { data } = await api.get("/api/appointments/my?page=1&limit=20");`
-	const active = (data.data || []).filter((a: Appointment) => {
-	  const keep = ["BOOKED", "CHECKED_IN", "WAITING", "SERVING"].includes(a.liveStatus);
-	  return keep;
-	});
-      // Fetch prediction for each active appointment
+      const { data } = await api.get(
+        `/api/appointments/my?page=${page}&limit=${PAGE_SIZE}`
+      );
+
+      // Update total pages from the API (page count for the current patient)
+      setTotalPages(data.totalPages ?? 1);
+
+      const active = (data.data || []).filter((a: Appointment) =>
+        ["BOOKED", "CHECKED_IN", "WAITING", "SERVING"].includes(a.liveStatus)
+      );
+
       const withPred = await Promise.all(
         active.map(async (a: Appointment) => {
           try {
@@ -148,7 +154,7 @@ export default function PatientHomeScreen({
 
       setAppointments(withPred);
     } catch {}
-  }, []);
+  }, [page]);
 
   useEffect(() => {
     (async () => {
@@ -158,7 +164,6 @@ export default function PatientHomeScreen({
     })();
   }, [load]);
 
-  // Live refresh every 5 seconds
   useEffect(() => {
     const t = setInterval(load, 5000);
     return () => clearInterval(t);
@@ -275,16 +280,21 @@ export default function PatientHomeScreen({
                 </Text>
 
                 {(() => {
-  const isNight = a.shift === "NIGHT";
-  const start = isNight ? a.doctor?.nightStartMinute : a.doctor?.visitStartMinute;
-  const end   = isNight ? a.doctor?.nightEndMinute   : a.doctor?.visitEndMinute;
-  if (start == null || end == null) return null;
-  return (
-    <Text style={{ color: "#6B7280", fontSize: 11, marginTop: 4 }}>
-      {isNight ? "🕒 Visits [Night shift]" : "🕒 Visits [Morning shift]"} · {formatMinutes(start)} – {formatMinutes(end)}
-    </Text>
-  );
-})()}
+                  const isNight = a.shift === "NIGHT";
+                  const start = isNight
+                    ? a.doctor?.nightStartMinute
+                    : a.doctor?.visitStartMinute;
+                  const end = isNight
+                    ? a.doctor?.nightEndMinute
+                    : a.doctor?.visitEndMinute;
+                  if (start == null || end == null) return null;
+                  return (
+                    <Text style={{ color: "#6B7280", fontSize: 11, marginTop: 4 }}>
+                      {isNight ? "🌙 Night shift" : "☀️ Morning shift"} ·{" "}
+                      {formatMinutes(start)} – {formatMinutes(end)}
+                    </Text>
+                  );
+                })()}
 
                 <View
                   style={{
@@ -305,15 +315,15 @@ export default function PatientHomeScreen({
                       {a.liveStatus === "SERVING" ? "Your turn" : "Estimated wait"}
                     </Text>
                     <Text style={{ fontSize: 24, fontWeight: "700", color: st.fg }}>
-		      {a.liveStatus === "SERVING"
-		        ? "Now"
-		        : (() => {
-		            const minutes = estimateNightWait(a);
-		            if (minutes != null) return formatWait(minutes);
-		            if (a.position === 1) return "You're first";
-		            return "—";
-		          })()}
-		    </Text>
+                      {a.liveStatus === "SERVING"
+                        ? "Now"
+                        : (() => {
+                            const minutes = estimateNightWait(a);
+                            if (minutes != null) return formatWait(minutes);
+                            if (a.position === 1) return "You're first";
+                            return "—";
+                          })()}
+                    </Text>
                     {a.position && a.totalForDay && (
                       <Text style={{ fontSize: 11, color: "#9CA3AF", marginTop: 2 }}>
                         Position {a.position} of {a.totalForDay}
@@ -358,6 +368,61 @@ export default function PatientHomeScreen({
             );
           })
         )}
+
+        {/* ── Pagination controls ── */}
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            marginTop: 12,
+            marginBottom: 4,
+            backgroundColor: "white",
+            padding: 12,
+            borderRadius: 10,
+            borderWidth: 1,
+            borderColor: "#E5E7EB",
+          }}
+        >
+          <Pressable
+            onPress={() => setPage((p) => Math.max(1, p - 1))}
+            disabled={page <= 1}
+            style={{
+              paddingHorizontal: 16,
+              paddingVertical: 10,
+              borderRadius: 8,
+              backgroundColor: page <= 1 ? "#F3F4F6" : "#2563EB",
+            }}
+          >
+            <Text style={{ color: page <= 1 ? "#9CA3AF" : "white", fontWeight: "600" }}>
+              ← Prev
+            </Text>
+          </Pressable>
+
+          <Text style={{ fontWeight: "700", color: "#374151" }}>
+            Page {page} of {totalPages}
+          </Text>
+
+          <Pressable
+            onPress={() => setPage((p) => Math.min(totalPages, p + 1))}
+            disabled={page >= totalPages}
+            style={{
+              paddingHorizontal: 16,
+              paddingVertical: 10,
+              borderRadius: 8,
+              backgroundColor: page >= totalPages ? "#F3F4F6" : "#2563EB",
+            }}
+          >
+            <Text
+              style={{
+                color: page >= totalPages ? "#9CA3AF" : "white",
+                fontWeight: "600",
+              }}
+            >
+              Next →
+            </Text>
+          </Pressable>
+        </View>
 
         <Pressable
           onPress={onOpenCommunity}

@@ -14,6 +14,13 @@ export async function sendEmail(to: string, code: string) {
         "api-key": BREVO_KEY,
         "Content-Type": "application/json",
       },
+	// Inside the sendEmail function, after the fetch call:
+	if (!res.ok) {
+	    const errorText = await res.text();
+	    // Add this log to see the real error from Brevo
+	    console.error(`[BREVO ERROR] Status: ${res.status}, Message: ${errorText}`); 
+	    // ... rest of your code
+	}
       body: JSON.stringify({
         sender: { name: "WaitWise Clinic", email: SENDER_EMAIL },
         to: [{ email: to }],

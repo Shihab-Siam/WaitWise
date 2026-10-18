@@ -1,42 +1,48 @@
-import nodemailer from "nodemailer";
-
-// Set up the transporter
-const transporter = nodemailer.createTransport({
-  service: "gmail",
-  auth: {
-    user: process.env.GMAIL_USER,
-    pass: process.env.GMAIL_PASS,
-  },
-});
+const BREVO_KEY = process.env.BREVO_API_KEY;
+const SENDER_EMAIL = process.env.BREVO_SENDER_EMAIL ?? "shihabuddinsiam9@gmail.com"; // Must match the email you signed up to Brevo with!
 
 export async function sendEmail(to: string, code: string) {
-  // If credentials are missing, just log it so the server doesn't crash
-  if (!process.env.GMAIL_USER || !process.env.GMAIL_PASS) {
-    console.log(`[DEV] Missing Gmail credentials. OTP for ${to}: ${code}`);
+  if (!BREVO_KEY) {
+    console.log(`[DEV] Missing BREVO_API_KEY. OTP for ${to}: ${code}`);
     return;
   }
 
   try {
-    await transporter.sendMail({
-      from: `"WaitWise Clinic" <${process.env.GMAIL_USER}>`,
-      to, // This can be ANY email address, not just yours!
-      subject: "Your WaitWise Verification Code",
-      html: `
-        <div style="font-family: sans-serif; padding: 24px; text-align: center;">
-          <h2 style="color: #2563EB;">WaitWise</h2>
-          <p>Your verification code is:</p>
-          <h1 style="font-size: 36px; letter-spacing: 5px; color: #111827;">${code}</h1>
-          <p style="color: #6B7280; font-size: 13px;">This code expires in 5 minutes.</p>
-        </div>
-      `,
+    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "api-key": BREVO_KEY,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        sender: { name: "WaitWise Clinic", email: SENDER_EMAIL },
+        to: [{ email: to }],
+        subject: "Your WaitWise Verification Code",
+        htmlContent: `
+          <div style="font-family: sans-serif; padding: 24px; text-align: center;">
+            <h2 style="color: #2563EB;">WaitWise</h2>
+            <p>Your verification code is:</p>
+            <h1 style="font-size: 36px; letter-spacing: 5px; color: #111827;">${code}</h1>
+            <p style="color: #6B7280; font-size: 13px;">This code expires in 5 minutes.</p>
+          </div>
+        `,
+      }),
     });
-    console.log(`[notify] email sent successfully to ${to}`);
-  } catch (err) {
-    console.log(`[notify] send failed for ${to}:`, (err as Error).message);
+
+    if (!res.ok) {
+      const errorText = await res.text();
+      console.log(`[EMAIL] Brevo error for ${to}: ${errorText}`);
+      console.log(`[DEV FALLBACK] OTP for ${to}: ${code}`);
+      return;
+    }
+
+    console.log(`[EMAIL] Successfully sent OTP to ${to}`);
+  } catch (err: any) {
+    console.log(`[EMAIL] send failed for ${to}:`, err.message);
     console.log(`[DEV FALLBACK] OTP for ${to}: ${code}`);
   }
 }
 
 export async function sendSms(phone: string, code: string) {
-  console.log(`[notify] SMS to ${phone}: ${code}`);
+  console.log(`[SMS] OTP for ${phone}: ${code}`);
 }

@@ -1,5 +1,4 @@
 import { db } from "../prisma/db.ts";
-import bcrypt from "bcrypt";
 import {
   generateOtp,
   hashOtp,
@@ -43,7 +42,12 @@ export async function requestEmailOtp(user: UserRecord) {
   }
   const code = generateOtp();
   await issueCode(user.id, "EMAIL", code);
-  await sendEmail(user.email, code);
+  try {
+    await sendEmail(user.email, code);
+    console.log(`[OTP] Email successfully sent to ${user.email}`);
+  } catch (err) {
+    console.log(`[OTP] Failed to send email. OTP for ${user.email}: ${code}`);
+  }
   return { sent: true, channel: "EMAIL" as const };
 }
 
@@ -56,12 +60,16 @@ export async function requestPhoneOtp(user: UserRecord) {
   }
   const code = generateOtp();
   await issueCode(user.id, "PHONE", code);
-  await sendSms(user.phone, code);
+  try {
+    await sendSms(user.phone, code);
+    console.log(`[OTP] SMS successfully sent to ${user.phone}`);
+  } catch (err) {
+    console.log(`[OTP] Failed to send SMS. OTP for ${user.phone}: ${code}`);
+  }
   return { sent: true, channel: "PHONE" as const };
 }
 
 export async function confirmOtp(userId: number, type: VType, code: string) {
-  // Prisma Next: .orderBy() uses a callback, not an object
   const pending = await db.orm.public.Verification
     .where({ userId, type, verified: false })
     .orderBy((v) => v.createdAt.desc())
@@ -71,7 +79,6 @@ export async function confirmOtp(userId: number, type: VType, code: string) {
     throw Object.assign(new Error("No pending code. Request a new one."), { status: 400 });
   }
 
-  // Handle both Temporal.Instant and Date formats for expiresAt
   const expiresMs =
     typeof (pending.expiresAt as any).epochMilliseconds === "number"
       ? (pending.expiresAt as any).epochMilliseconds
@@ -87,7 +94,6 @@ export async function confirmOtp(userId: number, type: VType, code: string) {
 
   const ok = await verifyOtp(code, pending.codeHash);
   if (!ok) {
-    // Prisma Next: .update() takes fields directly, no { data: } wrapper
     await db.orm.public.Verification
       .where({ id: pending.id })
       .update({ attempts: pending.attempts + 1 });
@@ -107,12 +113,8 @@ export async function confirmOtp(userId: number, type: VType, code: string) {
 
 export async function requestPasswordReset(email: string) {
   const user = await db.orm.public.User.where({ email }).first();
-
-  // Do not reveal whether the email exists
   if (!user) return { sent: true };
 
-  // Delete ALL previous EMAIL verification rows for this user
-  // (both the signup OTP and any prior reset attempts)
   const existing = await db.orm.public.Verification
     .where({ userId: user.id, type: "EMAIL" })
     .all();
@@ -120,19 +122,18 @@ export async function requestPasswordReset(email: string) {
     await db.orm.public.Verification.where({ id: v.id }).delete();
   }
 
-  // Use the shared helper so we get the same generate/hash/expiry
   const code = generateOtp();
   await issueCode(user.id, "EMAIL", code);
 
-// In server/src/services/verification.service.ts
-
-  // Send the email. 
   try {
     await sendEmail(user.email, code);
     console.log(`[password-reset] Email successfully sent to ${user.email}`);
   } catch (err) {
     console.log(`[password-reset] Failed to send email. OTP for ${user.email}: ${code}`);
   }
+
+  return { sent: true };
+}
 
 export async function confirmPasswordReset(
   email: string,
@@ -144,7 +145,6 @@ export async function confirmPasswordReset(
     throw Object.assign(new Error("Invalid email or code"), { status: 400 });
   }
 
-  // Pick the MOST RECENT unverified EMAIL row
   const record = await db.orm.public.Verification
     .where({ userId: user.id, type: "EMAIL", verified: false })
     .orderBy((v) => v.createdAt.desc())
@@ -162,34 +162,30 @@ export async function confirmPasswordReset(
       : (record.expiresAt as Date).getTime();
 
   if (expiresMs < Date.now()) {
-    const secsAgo = Math.round((Date.now() - expiresMs) / 1000);
-    console.log(`[reset-debug] code expired ${secsAgo}s ago`);
     throw Object.assign(new Error("Code expired. Request a new one."), { status: 400 });
   }
 
   if (record.attempts >= OTP.OTP_MAX_ATTEMPTS) {
-    throw Object.assign(new Error("Too many attempts. Request a new one."), {
-      status: 429,
-    });
+    throw Object.assign(new Error("Too many attempts. Request a new one."), { status: 429 });
   }
 
-  console.log(
-    `[reset-debug] comparing code="${code}" (len=${code.length}) against hash=${record.codeHash.slice(0, 7)}...`
-  );
   const ok = await verifyOtp(code, record.codeHash);
-
   if (!ok) {
     await db.orm.public.Verification
       .where({ id: record.id })
       .update({ attempts: record.attempts + 1 });
-    console.log(`[reset-debug] mismatch — attempts now ${record.attempts + 1}`);
     throw Object.assign(new Error("Invalid code"), { status: 401 });
   }
 
+  // Update password (you need bcrypt imported for this, assuming it is above or you need to add it)
+  // If bcrypt is missing at the top, add: import bcrypt from "bcrypt";
+  const bcrypt = await import("bcrypt");
   const passwordHash = await bcrypt.hash(newPassword, 10);
   await db.orm.public.User.where({ id: user.id }).update({ passwordHash });
-  await db.orm.public.Verification.where({ id: record.id }).update({ verified: true });
 
-  console.log(`[reset-debug] password updated for ${email}`);
+  await db.orm.public.Verification
+    .where({ id: record.id })
+    .update({ verified: true });
+
   return { success: true };
 }

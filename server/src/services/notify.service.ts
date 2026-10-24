@@ -1,31 +1,30 @@
-const BREVO_KEY = process.env.BREVO_API_KEY;
-const SENDER_EMAIL = process.env.BREVO_SENDER_EMAIL ?? "shihabuddinsiam9@gmail.com"; // Must match the email you signed up to Brevo with!
+import twilio from "twilio";
+
+const RESEND_KEY = process.env.RESEND_API_KEY;
+const RESEND_FROM = process.env.RESEND_FROM ?? "onboarding@resend.dev";
+
+const twilioClient = process.env.TWILIO_SID && process.env.TWILIO_AUTH_TOKEN
+  ? twilio(process.env.TWILIO_SID, process.env.TWILIO_AUTH_TOKEN)
+  : null;
 
 export async function sendEmail(to: string, code: string) {
-  if (!BREVO_KEY) {
-    console.log(`[DEV] Missing BREVO_API_KEY. OTP for ${to}: ${code}`);
+  if (!RESEND_KEY) {
+    console.log(`[DEV] RESEND_API_KEY missing. OTP for ${to}: ${code}`);
     return;
   }
 
   try {
-    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+    const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
-        "api-key": BREVO_KEY,
+        Authorization: `Bearer ${RESEND_KEY}`,
         "Content-Type": "application/json",
       },
-	// Inside the sendEmail function, after the fetch call:
-	if (!res.ok) {
-	    const errorText = await res.text();
-	    // Add this log to see the real error from Brevo
-	    console.error(`[BREVO ERROR] Status: ${res.status}, Message: ${errorText}`); 
-	    // ... rest of your code
-	}
       body: JSON.stringify({
-        sender: { name: "WaitWise Clinic", email: SENDER_EMAIL },
-        to: [{ email: to }],
+        from: RESEND_FROM,
+        to,
         subject: "Your WaitWise Verification Code",
-        htmlContent: `
+        html: `
           <div style="font-family: sans-serif; padding: 24px; text-align: center;">
             <h2 style="color: #2563EB;">WaitWise</h2>
             <p>Your verification code is:</p>
@@ -38,18 +37,29 @@ export async function sendEmail(to: string, code: string) {
 
     if (!res.ok) {
       const errorText = await res.text();
-      console.log(`[EMAIL] Brevo error for ${to}: ${errorText}`);
-      console.log(`[DEV FALLBACK] OTP for ${to}: ${code}`);
+      console.log(`[EMAIL] Resend error for ${to}: ${errorText}`);
       return;
     }
-
-    console.log(`[EMAIL] Successfully sent OTP to ${to}`);
+    console.log(`[EMAIL] Successfully sent to ${to}`);
   } catch (err: any) {
-    console.log(`[EMAIL] send failed for ${to}:`, err.message);
-    console.log(`[DEV FALLBACK] OTP for ${to}: ${code}`);
+    console.log(`[EMAIL] Failed for ${to}:`, err.message);
   }
 }
 
-export async function sendSms(phone: string, code: string) {
-  console.log(`[SMS] OTP for ${phone}: ${code}`);
+export async function sendSms(to: string, code: string) {
+  if (!twilioClient || !process.env.TWILIO_PHONE) {
+    console.log(`[DEV] Twilio missing. OTP for ${to}: ${code}`);
+    return;
+  }
+
+  try {
+    await twilioClient.messages.create({
+      body: `Your WaitWise verification code is: ${code}`,
+      from: process.env.TWILIO_PHONE,
+      to, // Must be verified in your Twilio dashboard!
+    });
+    console.log(`[SMS] Successfully sent to ${to}`);
+  } catch (err: any) {
+    console.log(`[SMS] Twilio error for ${to}:`, err.message);
+  }
 }

@@ -124,17 +124,15 @@ export async function requestPasswordReset(email: string) {
   const code = generateOtp();
   await issueCode(user.id, "EMAIL", code);
 
+// In server/src/services/verification.service.ts
+
+  // Send the email. 
   try {
     await sendEmail(user.email, code);
-    console.log(`[password-reset] email sent to ${user.email}`);
+    console.log(`[password-reset] Email successfully sent to ${user.email}`);
   } catch (err) {
-    console.log(`[password-reset] EMAIL FAILED for ${user.email}: ${(err as Error).message}`);
+    console.log(`[password-reset] Failed to send email. OTP for ${user.email}: ${code}`);
   }
-  // ALWAYS log the code during development — remove before submission
-  console.log(`[password-reset] OTP for ${user.email}: ${code}`);
-
-  return { sent: true };
-}
 
 export async function confirmPasswordReset(
   email: string,

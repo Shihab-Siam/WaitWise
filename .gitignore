@@ -58,3 +58,11 @@ ml/.ipynb_checkpoints/
 .npm/
 .yarn/
 .pnpm-store/
+
+# Editor backups
+*.save
+*.bak
+
+# Accidental npm outputs
+*@0.1.0/
+waitwise-server@*/

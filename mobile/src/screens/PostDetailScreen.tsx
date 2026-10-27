@@ -1,76 +1,63 @@
 import { useEffect, useState } from "react";
 import { View, Text, TextInput, Pressable, ActivityIndicator, Alert, ScrollView } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { io, Socket } from "socket.io-client";
+import { Ionicons } from "@expo/vector-icons";
+import { Screen, Header, Card, Button } from "../components/ui";
 import { getToken } from "../store/auth";
 import { SOCKET_URL } from "../config";
 import { getPost, addComment, react, ratePost, PostDetail } from "../api/community";
+import { S, R } from "../theme";
+import { useTheme } from "../ThemeProvider";
 
 export default function PostDetailScreen({ postId, onBack }: { postId: number; onBack: () => void }) {
+  const { C, T } = useTheme();
   const [post, setPost] = useState<PostDetail | null>(null);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const insets = useSafeAreaInsets();
+
+  const pill = {
+    flexDirection: "row" as const, alignItems: "center" as const, gap: 6,
+    backgroundColor: C.primaryTint, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999,
+  };
+
+  const starBtn = {
+    flex: 1, alignItems: "center" as const, justifyContent: "center" as const,
+    flexDirection: "row" as const, gap: 2,
+    padding: 10, borderRadius: 8, backgroundColor: C.warningTint,
+  };
 
   useEffect(() => {
     (async () => {
-      try {
-        const p = await getPost(postId);
-        setPost(p);
-      } catch (err: any) {
-        Alert.alert("Load failed", err?.response?.data?.error || err.message);
-      }
+      try { setPost(await getPost(postId)); }
+      catch (err: any) { Alert.alert("Load failed", err?.response?.data?.error || err.message); }
     })();
   }, [postId]);
 
   useEffect(() => {
     let socket: Socket | null = null;
     (async () => {
-      const token = await getToken();
-      if (!token) return;
+      const token = await getToken(); if (!token) return;
       socket = io(SOCKET_URL, { auth: { token }, transports: ["websocket"] });
-
-      const joinRoom = () => {
-	console.log("[socket] emitting post:join for post", postId);
-	socket?.emit("post:join", { postId });
-      };
-
-      socket.on("connect", () => {
-	  console.log("[socket] connected, id =", socket?.id);
-	  joinRoom();
-      });
-
-      socket.on("connect_error", (err) => {
-	  console.log("[socket] connect_error:", err.message);
-      });
-
-// If already connected (race condition), join immediately
-      if (socket.connected) {
-	  console.log("[socket] already connected, joining immediately");
-	  joinRoom();
-      }
-
+      const join = () => socket?.emit("post:join", { postId });
+      socket.on("connect", join);
+      if (socket.connected) join();
       socket.on("post:update", (payload: any) => {
         const pid = payload?.postId ?? payload?.comment?.postId;
-	if (pid !== postId) return;
+        if (pid !== postId) return;
         setPost((prev) => {
           if (!prev) return prev;
           if (payload.kind === "new-comment") {
             if (prev.comments.some((c) => c.id === payload.comment.id)) return prev;
             return { ...prev, comments: [...prev.comments, payload.comment] };
           }
-          if (payload.kind === "post-reactions") {
-            return { ...prev, likes: payload.likes, dislikes: payload.dislikes };
-          }
-          if (payload.kind === "post-rating") {
-            return { ...prev, rating: payload.rating };
-          }
-          if (payload.kind === "comment-reactions") {
-            return {
-              ...prev,
-              comments: prev.comments.map((c) =>
-                c.id === payload.commentId ? { ...c, likes: payload.likes, dislikes: payload.dislikes } : c
-              ),
-            };
-          }
+          if (payload.kind === "post-reactions") return { ...prev, likes: payload.likes, dislikes: payload.dislikes };
+          if (payload.kind === "post-rating") return { ...prev, rating: payload.rating };
+          if (payload.kind === "comment-reactions") return {
+            ...prev,
+            comments: prev.comments.map((c) => c.id === payload.commentId ? { ...c, likes: payload.likes, dislikes: payload.dislikes } : c),
+          };
           return prev;
         });
       });
@@ -81,98 +68,74 @@ export default function PostDetailScreen({ postId, onBack }: { postId: number; o
   async function submitComment() {
     if (!draft.trim()) return;
     setSending(true);
-    try {
-      await addComment(postId, draft.trim());
-      setDraft("");
-    } catch (err: any) {
-      Alert.alert("Comment failed", err?.response?.data?.error || err.message);
-    } finally {
-      setSending(false);
-    }
+    try { await addComment(postId, draft.trim()); setDraft(""); }
+    catch (err: any) { Alert.alert("Comment failed", err?.response?.data?.error || err.message); }
+    finally { setSending(false); }
   }
 
-  if (!post) {
-    return (
-      <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-        <ActivityIndicator />
-      </View>
-    );
-  }
+  if (!post) return <Screen><Header title="Post" onBack={onBack} /><ActivityIndicator style={{ marginTop: S.xxxl }} color={C.primary} /></Screen>;
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#F9FAFB" }}>
-      <View style={{ padding: 12, backgroundColor: "#2563EB" }}>
-        <Pressable onPress={onBack}>
-          <Text style={{ color: "white", fontWeight: "600" }}>← Back</Text>
-        </Pressable>
-      </View>
+    <Screen>
+      <Header title="Post" onBack={onBack} />
+      <ScrollView contentContainerStyle={{ padding: S.lg, paddingBottom: insets.bottom + S.xxl }} keyboardShouldPersistTaps="handled">
+        <Card style={{ marginBottom: S.lg }}>
+          <Text style={T.captionStrong}>{post.author?.name}</Text>
+          <Text style={[T.body, { marginTop: 8, marginBottom: S.lg }]}>{post.content}</Text>
 
-      <ScrollView style={{ flex: 1 }}>
-        <View style={{ backgroundColor: "white", padding: 16, margin: 12, borderRadius: 10 }}>
-          <Text style={{ fontWeight: "700", marginBottom: 6 }}>{post.author?.name}</Text>
-          <Text style={{ fontSize: 16, marginBottom: 12 }}>{post.content}</Text>
-
-          <View style={{ flexDirection: "row", gap: 12, marginBottom: 12 }}>
-            <Pressable onPress={() => react({ postId, type: "LIKE" })} style={{ padding: 8, backgroundColor: "#EFF6FF", borderRadius: 6 }}>
-              <Text>👍 {post.likes}</Text>
+          <View style={{ flexDirection: "row", gap: S.sm, marginBottom: S.md }}>
+            <Pressable onPress={() => react({ postId, type: "LIKE" })} style={pill}>
+              <Ionicons name="thumbs-up-outline" size={16} color={C.primaryText} />
+              <Text style={[T.captionStrong, { color: C.primaryText }]}>{post.likes}</Text>
             </Pressable>
-            <Pressable onPress={() => react({ postId, type: "DISLIKE" })} style={{ padding: 8, backgroundColor: "#FEF2F2", borderRadius: 6 }}>
-              <Text>👎 {post.dislikes}</Text>
+            <Pressable onPress={() => react({ postId, type: "DISLIKE" })} style={[pill, { backgroundColor: C.dangerTint }]}>
+              <Ionicons name="thumbs-down-outline" size={16} color={C.danger} />
+              <Text style={[T.captionStrong, { color: C.danger }]}>{post.dislikes}</Text>
             </Pressable>
           </View>
 
-          <Text style={{ fontSize: 12, color: "#6B7280", marginBottom: 4 }}>
-            Rating: {post.rating.average} ⭐ ({post.rating.count})
-          </Text>
-          <View style={{ flexDirection: "row", gap: 6 }}>
+          <Text style={[T.caption, { marginBottom: S.sm }]}>Rate this post</Text>
+          <View style={{ flexDirection: "row", gap: S.sm }}>
             {[1, 2, 3, 4, 5].map((n) => (
-              <Pressable key={n} onPress={() => ratePost(postId, n)} style={{ padding: 6, backgroundColor: "#FEF3C7", borderRadius: 6 }}>
-                <Text>{n}★</Text>
+              <Pressable key={n} onPress={() => ratePost(postId, n)} style={starBtn}>
+                <Text style={{ color: C.warning, fontWeight: "700", fontSize: 12 }}>{n}</Text>
+                <Ionicons name="star" size={12} color={C.warning} />
               </Pressable>
             ))}
           </View>
-        </View>
+        </Card>
 
-        <Text style={{ marginHorizontal: 16, marginTop: 8, fontWeight: "700" }}>
-          Comments ({post.comments.length})
-        </Text>
+        <Text style={[T.micro, { marginBottom: S.md }]}>Comments · {post.comments.length}</Text>
 
         {post.comments.map((c) => (
-          <View key={c.id} style={{ backgroundColor: "white", padding: 12, margin: 8, borderRadius: 8 }}>
-            <Text style={{ fontWeight: "600", fontSize: 12, color: "#6B7280" }}>{c.author?.name}</Text>
-            <Text style={{ marginVertical: 4 }}>{c.content}</Text>
-            <View style={{ flexDirection: "row", gap: 12 }}>
-              <Pressable onPress={() => react({ commentId: c.id, type: "LIKE" })}>
-                <Text style={{ fontSize: 12, color: "#6B7280" }}>👍 {c.likes}</Text>
+          <Card key={c.id} style={{ marginBottom: S.sm }}>
+            <Text style={T.captionStrong}>{c.author?.name}</Text>
+            <Text style={[T.body, { marginVertical: 6 }]}>{c.content}</Text>
+            <View style={{ flexDirection: "row", gap: S.md }}>
+              <Pressable onPress={() => react({ commentId: c.id, type: "LIKE" })} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                <Ionicons name="thumbs-up-outline" size={13} color={C.ink3} />
+                <Text style={[T.caption, { fontSize: 12 }]}>{c.likes}</Text>
               </Pressable>
-              <Pressable onPress={() => react({ commentId: c.id, type: "DISLIKE" })}>
-                <Text style={{ fontSize: 12, color: "#6B7280" }}>👎 {c.dislikes}</Text>
+              <Pressable onPress={() => react({ commentId: c.id, type: "DISLIKE" })} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                <Ionicons name="thumbs-down-outline" size={13} color={C.ink3} />
+                <Text style={[T.caption, { fontSize: 12 }]}>{c.dislikes}</Text>
               </Pressable>
             </View>
-          </View>
+          </Card>
         ))}
 
-        <View style={{ padding: 12 }}>
+        <Card style={{ marginTop: S.md }}>
           <TextInput
             value={draft}
             onChangeText={setDraft}
-            placeholder="Write a comment..."
+            placeholder="Write a comment…"
+            placeholderTextColor={C.ink3}
             multiline
-            style={{ borderWidth: 1, borderColor: "#D1D5DB", borderRadius: 8, padding: 10, minHeight: 50, backgroundColor: "white" }}
+            style={{ backgroundColor: C.surfaceMuted, borderRadius: R.md, padding: S.md, minHeight: 60, textAlignVertical: "top", color: C.ink }}
           />
-          <Pressable
-            onPress={submitComment}
-            disabled={sending || !draft.trim()}
-            style={{
-              marginTop: 8,
-              backgroundColor: sending || !draft.trim() ? "#93C5FD" : "#2563EB",
-              padding: 10, borderRadius: 8, alignItems: "center",
-            }}
-          >
-            <Text style={{ color: "white", fontWeight: "600" }}>{sending ? "Sending..." : "Comment"}</Text>
-          </Pressable>
-        </View>
+          <Button title="Comment" onPress={submitComment} loading={sending} disabled={!draft.trim()} style={{ marginTop: S.sm, height: 44 }} />
+        </Card>
       </ScrollView>
-    </View>
+    </Screen>
   );
 }

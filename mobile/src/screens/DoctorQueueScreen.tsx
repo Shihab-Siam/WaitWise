@@ -1,214 +1,104 @@
 import { useCallback, useEffect, useState } from "react";
-import { View, Text, Pressable, ScrollView, ActivityIndicator, RefreshControl } from "react-native";
+import { View, Text, ScrollView, RefreshControl, ActivityIndicator } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Screen, Header, Card, Badge } from "../components/ui";
 import { api } from "../api/client";
+import { S, R } from "../theme";
+import { useTheme } from "../ThemeProvider";
 
-type Token = {
-  appointmentId: number;
-  tokenNumber: number;
-  liveStatus: string;
-  isMe: boolean;
-  shift: "MORNING" | "NIGHT";
-  delaySeconds?: number;
-  position?: number;
-  totalForDay?: number;
-};
+type Token = { appointmentId: number; tokenNumber: number; liveStatus: string; isMe: boolean; shift: "MORNING" | "NIGHT"; delaySeconds?: number; position?: number; totalForDay?: number };
+type QueueData = { doctorId: number; doctorName: string; specialization: string | null; roomNumber: string | null; clinicName: string; date: string; tokens: Token[]; totalTokens: number };
 
-type QueueData = {
-  doctorId: number;
-  doctorName: string;
-  specialization: string | null;
-  roomNumber: string | null;
-  clinicName: string;
-  date: string;
-  tokens: Token[];
-  totalTokens: number;
-};
-
-function formatDelay(seconds: number | undefined): string {
-  if (seconds === undefined || seconds === null) return "";
-  if (seconds <= 0) return "Now";
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = seconds % 60;
-  if (h > 0) return `${h}h ${m}m`;
-  if (m > 0) return `${m}m ${s}s`;
-  return `${s}s`;
+function formatDelay(sec?: number) {
+  if (sec == null) return "";
+  if (sec <= 0) return "Now";
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
-
-function statusStyle(status: string, isMe: boolean): { bg: string; fg: string; label: string } {
-  if (isMe) {
-    return { bg: "#DBEAFE", fg: "#1E40AF", label: `👉 ${status}` };
-  }
-  switch (status) {
-    case "SERVING":   return { bg: "#FEF3C7", fg: "#92400E", label: "Serving" };
-    case "WAITING":   return { bg: "#FEF3C7", fg: "#92400E", label: "Waiting" };
-    case "CHECKED_IN":return { bg: "#E0F2FE", fg: "#0369A1", label: "Checked in" };
-    case "BOOKED":    return { bg: "#F3F4F6", fg: "#6B7280", label: "Booked" };
-    default:          return { bg: "#F9FAFB", fg: "#9CA3AF", label: status };
+function statusMeta(s: string): { label: string; variant: "success" | "primary" | "warning" | "neutral" | "danger" } {
+  switch (s) {
+    case "SERVING":    return { label: "Serving", variant: "primary" };
+    case "WAITING":    return { label: "Waiting", variant: "warning" };
+    case "CHECKED_IN": return { label: "Checked in", variant: "warning" };
+    case "BOOKED":     return { label: "Booked", variant: "neutral" };
+    default:           return { label: s, variant: "neutral" };
   }
 }
 
-export default function DoctorQueueScreen({
-  doctorId,
-  onBack,
-}: {
-  doctorId: number;
-  onBack: () => void;
-}) {
+export default function DoctorQueueScreen({ doctorId, onBack }: { doctorId: number; onBack: () => void }) {
+  const { C, T } = useTheme();
   const [data, setData] = useState<QueueData | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const insets = useSafeAreaInsets();
 
   const load = useCallback(async () => {
-    try {
-      const res = await api.get(`/api/queue/doctor/${doctorId}/today`);
-      console.log("[queue] got", res.data?.tokens?.length, "tokens");
-      setData(res.data);
-    } catch (err: any) {
-      console.log("[queue] error", err?.response?.status, err?.response?.data);
-    }
+    try { const r = await api.get(`/api/queue/doctor/${doctorId}/today`); setData(r.data); } catch {}
   }, [doctorId]);
+  useEffect(() => { (async () => { await load(); setLoading(false); })(); }, [load]);
+  useEffect(() => { const t = setInterval(load, 5000); return () => clearInterval(t); }, [load]);
+  async function refresh() { setRefreshing(true); await load(); setRefreshing(false); }
 
-  useEffect(() => {
-    (async () => {
-      await load();
-      setLoading(false);
-    })();
-  }, [load]);
-
-  useEffect(() => {
-    const t = setInterval(load, 5000);
-    return () => clearInterval(t);
-  }, [load]);
-
-  async function refresh() {
-    setRefreshing(true);
-    await load();
-    setRefreshing(false);
-  }
-
-  if (loading) {
-    return (
-      <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-        <ActivityIndicator />
-      </View>
-    );
-  }
-
-  if (!data) {
-    return (
-      <View style={{ flex: 1, padding: 24, justifyContent: "center" }}>
-        <Text>Queue not available.</Text>
-      </View>
-    );
-  }
+  if (loading) return <Screen><Header title="Live queue" onBack={onBack} /><ActivityIndicator style={{ marginTop: S.xxxl }} color={C.primary} /></Screen>;
+  if (!data) return <Screen><Header title="Live queue" onBack={onBack} /><Text style={{ padding: S.xxl }}>Queue not available.</Text></Screen>;
 
   const myToken = data.tokens.find((t) => t.isMe);
   const myShift = (myToken as any)?.shift;
-
-  const DONE_STATUSES = ["COMPLETED", "CANCELLED", "NO_SHOW", "SKIPPED"];
-
-  const visibleTokens = data.tokens.filter((t) => {
+  const DONE = ["COMPLETED", "CANCELLED", "NO_SHOW", "SKIPPED"];
+  const visible = data.tokens.filter((t) => {
     if (myToken && myShift && (t as any).shift !== myShift) return false;
     if (myToken && t.tokenNumber > myToken.tokenNumber) return false;
-    if (DONE_STATUSES.includes(t.liveStatus)) return false;
-    if (!myToken) {
-      return ["SERVING", "WAITING", "CHECKED_IN", "BOOKED"].includes(
-        t.liveStatus
-      );
-    }
+    if (DONE.includes(t.liveStatus)) return false;
+    if (!myToken) return ["SERVING", "WAITING", "CHECKED_IN", "BOOKED"].includes(t.liveStatus);
     return true;
   });
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: "#F9FAFB" }}
-      contentContainerStyle={{ paddingBottom: 60 }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
-    >
-      <View style={{ padding: 16, paddingTop: 50, backgroundColor: "#2563EB" }}>
-        <Pressable onPress={onBack}>
-          <Text style={{ color: "white", fontWeight: "600" }}>← Back</Text>
-        </Pressable>
-        <Text style={{ color: "white", fontSize: 20, fontWeight: "700", marginTop: 8 }}>
-          {data.doctorName}
-        </Text>
-        <Text style={{ color: "#DBEAFE", fontSize: 13 }}>
-          {data.specialization} · Room {data.roomNumber}
-        </Text>
-        <Text style={{ color: "#DBEAFE", fontSize: 12, marginTop: 2 }}>
-          {data.clinicName}
-        </Text>
-      </View>
+    <Screen>
+      <Header title={data.doctorName} subtitle={`${data.specialization ?? ""} · Room ${data.roomNumber} · ${data.clinicName}`} onBack={onBack} />
+      <ScrollView
+        contentContainerStyle={{ padding: S.lg, paddingBottom: insets.bottom + S.xxl }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={C.primary} />}
+      >
+        {myToken && myToken.delaySeconds !== undefined && (
+          <Card style={{ marginBottom: S.lg }}>
+            <Text style={T.micro}>Your token</Text>
+            <Text style={{ fontSize: 40, lineHeight: 46, fontWeight: "700", color: C.primary, marginTop: 4, fontVariant: ["tabular-nums"] }}>
+              #{myToken.tokenNumber}
+            </Text>
+            <Text style={[T.h2, { marginTop: 4 }]}>{formatDelay(myToken.delaySeconds)}</Text>
+            <Text style={[T.caption, { marginTop: 4 }]}>Position {myToken.position} of {myToken.totalForDay}</Text>
+          </Card>
+        )}
 
-      {myToken && myToken.delaySeconds !== undefined && (
-        <View
-          style={{
-            margin: 16,
-            padding: 16,
-            backgroundColor: "white",
-            borderRadius: 12,
-            borderLeftWidth: 4,
-            borderLeftColor: "#2563EB",
-          }}
-        >
-          <Text style={{ fontSize: 12, color: "#6B7280", textTransform: "uppercase" }}>
-            Your token
-          </Text>
-          <Text style={{ fontSize: 32, fontWeight: "700", color: "#2563EB" }}>
-            #{myToken.tokenNumber}
-          </Text>
-          <Text style={{ fontSize: 24, fontWeight: "700", color: "#111827", marginTop: 4 }}>
-            {formatDelay(myToken.delaySeconds)}
-          </Text>
-          <Text style={{ color: "#6B7280", fontSize: 12, marginTop: 2 }}>
-            Position {myToken.position} of {myToken.totalForDay}
-          </Text>
-        </View>
-      )}
-
-      <View style={{ paddingHorizontal: 16, paddingBottom: 24 }}>
-        <Text style={{ fontSize: 14, color: "#6B7280", marginBottom: 8 }}>
-          Ahead of you · {Math.max(0, visibleTokens.length - 1)}{" "}
-          {visibleTokens.length - 1 === 1 ? "token" : "tokens"}
+        <Text style={[T.micro, { marginBottom: S.md }]}>
+          Ahead of you · {Math.max(0, visible.length - 1)} {visible.length - 1 === 1 ? "token" : "tokens"}
         </Text>
 
-        {visibleTokens.map((t) => {
-          const st = statusStyle(t.liveStatus, t.isMe);
+        {visible.map((t) => {
+          const st = statusMeta(t.liveStatus);
           return (
-            <View
-              key={t.appointmentId}
-              style={{
-                backgroundColor: "white",
-                padding: 14,
-                borderRadius: 10,
-                marginBottom: 8,
-                flexDirection: "row",
-                justifyContent: "space-between",
-                alignItems: "center",
-                borderWidth: t.isMe ? 2 : 0,
-                borderColor: t.isMe ? "#2563EB" : "transparent",
-              }}
-            >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                <Text style={{ fontSize: 20, fontWeight: "700", color: t.isMe ? "#2563EB" : "#374151" }}>
+            <Card key={t.appointmentId} style={{
+              flexDirection: "row", justifyContent: "space-between", alignItems: "center",
+              marginBottom: S.sm,
+              borderColor: t.isMe ? C.primary : C.border, borderWidth: t.isMe ? 1.5 : 1,
+              backgroundColor: t.isMe ? C.primaryBg : C.surface,
+            }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: S.md }}>
+                <Text style={{ fontSize: 20, fontWeight: "700", color: t.isMe ? C.primary : C.ink, fontVariant: ["tabular-nums"] }}>
                   #{t.tokenNumber}
                 </Text>
-                {t.isMe && (
-                  <Text style={{ fontSize: 11, color: "#2563EB", fontWeight: "600" }}>YOU</Text>
-                )}
+                {t.isMe && <Badge label="You" variant="primary" />}
               </View>
-              <View style={{ backgroundColor: st.bg, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6 }}>
-                <Text style={{ color: st.fg, fontSize: 11, fontWeight: "600" }}>{st.label}</Text>
-              </View>
-            </View>
+              <Badge label={st.label} variant={st.variant} dot />
+            </Card>
           );
         })}
 
-        <Text style={{ fontSize: 13, color: "#2563EB", marginTop: 20, textAlign: "center", fontWeight: "600", fontStyle: "italic" }}>
+        <Text style={[T.caption, { textAlign: "center", marginTop: S.xl, fontStyle: "italic" }]}>
           Wait wisely, not blindly.
         </Text>
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </Screen>
   );
 }

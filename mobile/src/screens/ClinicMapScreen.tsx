@@ -1,224 +1,87 @@
-
 import { useEffect, useState } from "react";
-import { View, Text, Pressable, ActivityIndicator } from "react-native";
+import { View, Text, Pressable, ActivityIndicator, ScrollView } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
+import { Screen, Header, Card, Button, Badge } from "../components/ui";
 import { api } from "../api/client";
+import { S, R } from "../theme";
+import { useTheme } from "../ThemeProvider";
 
-// Lazy-load native maps — not available in Expo Go
-let MapView: any = null;
-let Marker: any = null;
-let Polyline: any = null;
-let UrlTile: any = null;
-let PROVIDER_GOOGLE: any = null;
-try {
-  const maps = require("react-native-maps");
-  MapView = maps.default;
-  Marker = maps.Marker;
-  Polyline = maps.Polyline;
-  UrlTile = maps.UrlTile;
-  PROVIDER_GOOGLE = maps.PROVIDER_GOOGLE;
-} catch {
-  // Expo Go — native maps unavailable
-}
+let MapView: any = null, Marker: any = null, UrlTile: any = null;
+try { const m = require("react-native-maps"); MapView = m.default; Marker = m.Marker; UrlTile = m.UrlTile; } catch {}
 
-type ClinicPin = {
-  id: number;
-  name: string;
-  address: string;
-  area: string | null;
-  category: string | null;
-  rating: number | null;
-  ratingCount: number | null;
-  latitude: number;
-  longitude: number;
-};
+type ClinicPin = { id: number; name: string; address: string; area: string | null; category: string | null; rating: number | null; ratingCount: number | null; latitude: number; longitude: number };
 
-export default function ClinicMapScreen({
-  onBack,
-  onBookClinic,
-}: {
-  onBack: () => void;
-  onBookClinic: (clinicId: number) => void;
+export default function ClinicMapScreen({ onBack, onBookClinic }: {
+  onBack: () => void; onBookClinic: (id: number) => void;
 }) {
+  const { C, T } = useTheme();
   const [clinics, setClinics] = useState<ClinicPin[]>([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<ClinicPin | null>(null);
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     (async () => {
-      try {
-        const { data } = await api.get("/api/clinics/map");
-        setClinics(data.data || []);
-      } catch (err: any) {
-        console.log("[map] load err", err?.response?.data || err.message);
-      }
-      setLoading(false);
+      try { const { data } = await api.get("/api/clinics/map"); setClinics(data.data || []); } catch {} finally { setLoading(false); }
     })();
   }, []);
 
-  if (loading) {
+  if (loading) return <Screen><Header title="Clinics on map" onBack={onBack} /><ActivityIndicator style={{ marginTop: S.xxxl }} color={C.primary} /></Screen>;
+
+  if (!MapView) {
     return (
-      <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-        <ActivityIndicator />
-      </View>
+      <Screen>
+        <Header title="Clinics on map" onBack={onBack} />
+        <ScrollView contentContainerStyle={{ padding: S.lg, paddingBottom: insets.bottom + S.xxl }}>
+          <Card style={{ alignItems: "center", paddingVertical: S.xxxl }}>
+            <Ionicons name="map-outline" size={32} color={C.ink3} />
+            <Text style={[T.bodyStrong, { marginTop: S.sm }]}>Map requires a development build</Text>
+            <Text style={[T.caption, { textAlign: "center", marginTop: 4 }]}>Native maps aren't bundled inside Expo Go. Build the APK to see the map.</Text>
+          </Card>
+        </ScrollView>
+      </Screen>
     );
   }
 
-if (!MapView) {
   return (
-    <View style={{ flex: 1, backgroundColor: "#F9FAFB" }}>
-      <View style={{ paddingTop: 50, paddingHorizontal: 16, paddingBottom: 16 }}>
-        <Pressable onPress={onBack} style={{ marginBottom: 12 }}>
-          <Text style={{ color: "#2563EB", fontWeight: "600" }}>← Back</Text>
-        </Pressable>
-        <Text style={{ fontSize: 22, fontWeight: "700" }}>Clinic Location</Text>
-      </View>
+    <Screen>
+      <Header title="Clinics on map" subtitle={`${clinics.length} clinics in Chittagong`} onBack={onBack} />
+      <View style={{ flex: 1 }}>
+        <MapView style={{ flex: 1 }} initialRegion={{ latitude: 22.3608, longitude: 91.8317, latitudeDelta: 0.08, longitudeDelta: 0.08 }}>
+          <UrlTile urlTemplate="https://tile.openstreetmap.org/{z}/{x}/{y}.png" maximumZ={19} flipY={false} />
+          {clinics.map((c) => (
+            <Marker key={c.id} coordinate={{ latitude: c.latitude, longitude: c.longitude }} onPress={() => setSelected(c)}>
+              <View style={{ backgroundColor: C.primary, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 16, borderWidth: 2, borderColor: C.white }}>
+                <Text style={{ color: C.white, fontWeight: "700", fontSize: 11 }}>{c.name.split(" ")[0]}</Text>
+              </View>
+            </Marker>
+          ))}
+        </MapView>
 
-      <View style={{ flex: 1, justifyContent: "center", padding: 24 }}>
-        <Text style={{ fontSize: 40, textAlign: "center", marginBottom: 12 }}>🗺️</Text>
-        <Text style={{ fontSize: 18, fontWeight: "700", textAlign: "center", marginBottom: 8 }}>
-          Map requires a development build
-        </Text>
-        <Text style={{ color: "#6B7280", textAlign: "center", marginBottom: 24 }}>
-          Native maps aren't bundled inside Expo Go. Distance, directions, and ETA
-          still work — build the APK to see the map itself.
-        </Text>
-
-        {clinic?.address && (
-          <View style={{ backgroundColor: "white", padding: 16, borderRadius: 12, marginBottom: 12 }}>
-            <Text style={{ fontSize: 12, color: "#6B7280", marginBottom: 4 }}>ADDRESS</Text>
-            <Text style={{ fontSize: 14, color: "#374151" }}>{clinic.address}</Text>
+        {selected && (
+          <View style={{
+            position: "absolute", left: S.lg, right: S.lg, bottom: insets.bottom + S.lg,
+            backgroundColor: C.surface, borderRadius: R.lg, padding: S.lg,
+            borderWidth: 1, borderColor: C.border,
+            shadowColor: "#0F172A", shadowOpacity: 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8,
+          }}>
+            <Text style={T.h3}>{selected.name}</Text>
+            {selected.rating != null && (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4 }}>
+                <Ionicons name="star" size={14} color={C.warning} />
+                <Text style={T.captionStrong}>{selected.rating}</Text>
+                {selected.ratingCount != null && <Text style={T.caption}>({selected.ratingCount})</Text>}
+              </View>
+            )}
+            <Text style={[T.caption, { marginTop: 6 }]}>{selected.address}</Text>
+            <View style={{ flexDirection: "row", gap: S.sm, marginTop: S.md }}>
+              <Button title="Dismiss" variant="secondary" onPress={() => setSelected(null)} style={{ flex: 1, height: 44 }} />
+              <Button title="Book here" onPress={() => onBookClinic(selected.id)} style={{ flex: 2, height: 44 }} />
+            </View>
           </View>
         )}
-
-        {route && (
-          <View style={{ backgroundColor: "white", padding: 16, borderRadius: 12 }}>
-            <Text style={{ fontSize: 12, color: "#6B7280", marginBottom: 4 }}>ROUTE</Text>
-            <Text style={{ fontSize: 20, fontWeight: "700", color: "#2563EB" }}>
-              {route.distanceKm.toFixed(1)} km · {route.durationMin} min
-            </Text>
-            <Text style={{ fontSize: 12, color: "#9CA3AF", marginTop: 4 }}>
-              Driving, adjusted for local traffic
-            </Text>
-          </View>
-        )}
       </View>
-    </View>
-  );
-}
-
-  return (
-    <View style={{ flex: 1 }}>
-      <View style={{ padding: 16, paddingTop: 50, backgroundColor: "#2563EB" }}>
-        <Pressable onPress={onBack}>
-          <Text style={{ color: "white", fontWeight: "600" }}>← Back</Text>
-        </Pressable>
-        <Text style={{ color: "white", fontSize: 22, fontWeight: "700", marginTop: 8 }}>
-          Clinics on Map
-        </Text>
-        <Text style={{ color: "#DBEAFE", fontSize: 12, marginTop: 2 }}>
-          {clinics.length} clinics in Chittagong
-        </Text>
-      </View>
-
-      <MapView
-        style={{ flex: 1 }}
-        initialRegion={{
-          latitude: 22.3608,
-          longitude: 91.8317,
-          latitudeDelta: 0.08,
-          longitudeDelta: 0.08,
-        }}
-      >
-	<UrlTile
-	    urlTemplate="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-	    maximumZ={19}
-	    flipY={false}
-        />
-        {clinics.map((c) => (
-          <Marker
-            key={c.id}
-            coordinate={{ latitude: c.latitude, longitude: c.longitude }}
-            onPress={() => setSelected(c)}
-          >
-            <View
-              style={{
-                backgroundColor: "#2563EB",
-                paddingHorizontal: 10,
-                paddingVertical: 5,
-                borderRadius: 16,
-                borderWidth: 2,
-                borderColor: "white",
-              }}
-            >
-              <Text style={{ color: "white", fontWeight: "700", fontSize: 11 }}>
-                🏥 {c.name.split(" ")[0]}
-              </Text>
-            </View>
-          </Marker>
-        ))}
-      </MapView>
-
-      {selected && (
-        <View
-          style={{
-            position: "absolute",
-            bottom: 24,
-            left: 16,
-            right: 16,
-            backgroundColor: "white",
-            padding: 16,
-            borderRadius: 14,
-            shadowColor: "#000",
-            shadowOpacity: 0.2,
-            shadowRadius: 12,
-            elevation: 6,
-          }}
-        >
-          <Text style={{ fontWeight: "700", fontSize: 16 }}>{selected.name}</Text>
-          {selected.rating != null && (
-            <View style={{ flexDirection: "row", alignItems: "center", marginTop: 2 }}>
-              <Text style={{ color: "#F59E0B", fontSize: 14 }}>★</Text>
-              <Text style={{ fontWeight: "700", marginLeft: 4 }}>{selected.rating}</Text>
-              {selected.ratingCount != null && (
-                <Text style={{ color: "#6B7280", fontSize: 12, marginLeft: 4 }}>
-                  ({selected.ratingCount})
-                </Text>
-              )}
-            </View>
-          )}
-          <Text style={{ color: "#6B7280", fontSize: 13, marginTop: 6 }}>
-            {selected.address}
-          </Text>
-
-          <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
-            <Pressable
-              onPress={() => setSelected(null)}
-              style={{
-                flex: 1,
-                padding: 12,
-                borderRadius: 8,
-                borderWidth: 1,
-                borderColor: "#E5E7EB",
-                alignItems: "center",
-              }}
-            >
-              <Text>Dismiss</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => onBookClinic(selected.id)}
-              style={{
-                flex: 2,
-                padding: 12,
-                borderRadius: 8,
-                backgroundColor: "#2563EB",
-                alignItems: "center",
-              }}
-            >
-              <Text style={{ color: "white", fontWeight: "700" }}>Book Here</Text>
-            </Pressable>
-          </View>
-        </View>
-      )}
-    </View>
+    </Screen>
   );
 }

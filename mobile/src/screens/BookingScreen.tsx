@@ -1,488 +1,309 @@
 import { useEffect, useState } from "react";
-import {
-  View,
-  Text,
-  Pressable,
-  ScrollView,
-  ActivityIndicator,
-  Alert,
-  Platform,
-  TextInput,
-} from "react-native";
+import { View, Text, Pressable, ScrollView, Alert, Platform, ActivityIndicator } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import DateTimePicker from "@react-native-community/datetimepicker";
+import { Ionicons } from "@expo/vector-icons";
+import { Screen, Header, Button, Card, Section, Input, Avatar } from "../components/ui";
+import { useTheme } from "../ThemeProvider";
 import { api } from "../api/client";
+import { S, R } from "../theme";
+import * as Haptics from "expo-haptics";
 
 type Shift = "MORNING" | "NIGHT";
-
-// ── Helpers ──────────────────────────────────────────────────
-
-/** 540 → "09:00", 1200 → "20:00" */
-function minuteToLabel(min: number): string {
-  const h = Math.floor(min / 60);
-  const m = min % 60;
-  const ampm = h < 12 ? "AM" : "PM";
-  const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
-  return `${h12}:${m.toString().padStart(2, "0")} ${ampm}`;
-}
-
-/** 540 → "09:00" (24h, for slot keys) */
-function minuteToKey(min: number): string {
-  const h = Math.floor(min / 60);
-  const m = min % 60;
-  return `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}`;
-}
-
 type Slot = { minute: number; key: string; label: string };
 
-/** Build 30-min slots from a doctor's morning or night window. */
-function buildSlots(doctor: any, shift: Shift): Slot[] {
-  if (!doctor) return [];
-
-  const start: number | null =
-    shift === "NIGHT" ? doctor.nightStartMinute : doctor.visitStartMinute;
-  const end: number | null =
-    shift === "NIGHT" ? doctor.nightEndMinute : doctor.visitEndMinute;
-
+function minuteToLabel(m: number) {
+  const h = Math.floor(m / 60), mm = m % 60, ampm = h < 12 ? "AM" : "PM";
+  const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
+  return `${h12}:${mm.toString().padStart(2, "0")} ${ampm}`;
+}
+function minuteToKey(m: number) {
+  const h = Math.floor(m / 60), mm = m % 60;
+  return `${h.toString().padStart(2, "0")}:${mm.toString().padStart(2, "0")}`;
+}
+function buildSlots(doc: any, shift: Shift): Slot[] {
+  if (!doc) return [];
+  const start = shift === "NIGHT" ? doc.nightStartMinute : doc.visitStartMinute;
+  const end = shift === "NIGHT" ? doc.nightEndMinute : doc.visitEndMinute;
   if (start == null || end == null || end <= start) return [];
-
   const out: Slot[] = [];
-  const STEP = 30;
-  for (let m = start; m < end; m += STEP) {
-    out.push({ minute: m, key: minuteToKey(m), label: minuteToLabel(m) });
-  }
+  for (let m = start; m < end; m += 30) out.push({ minute: m, key: minuteToKey(m), label: minuteToLabel(m) });
   return out;
 }
-
-/** True if the slot's datetime is already in the past for the selected date. */
-function isSlotPast(date: Date, minute: number): boolean {
-  const slotDate = new Date(date);
-  slotDate.setHours(Math.floor(minute / 60), minute % 60, 0, 0);
-  return slotDate.getTime() < Date.now();
+function isSlotPast(d: Date, minute: number) {
+  const s = new Date(d); s.setHours(Math.floor(minute / 60), minute % 60, 0, 0);
+  return s.getTime() < Date.now();
 }
-
-/** True if today's date has been selected (so past-slot filtering applies). */
-function isToday(date: Date): boolean {
-  const d = new Date(date);
-  const n = new Date();
-  return (
-    d.getFullYear() === n.getFullYear() &&
-    d.getMonth() === n.getMonth() &&
-    d.getDate() === n.getDate()
-  );
-}
-
-// ── Component ────────────────────────────────────────────────
+function isToday(d: Date) { const n = new Date(); return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate(); }
 
 export default function BookingScreen({
-  clinicId,
-  doctorId,
-  onBack,
-  onBooked,
-}: {
-  clinicId?: number;
-  doctorId?: number;
-  onBack: () => void;
-  onBooked: (appointmentId: number) => void;
-}) {
+  clinicId, doctorId, onBack, onBooked,
+}: { clinicId?: number; doctorId?: number; onBack: () => void; onBooked: (id: number) => void }) {
+  const { C, T, mode } = useTheme();
   const [symptoms, setSymptoms] = useState("");
   const [notes, setNotes] = useState("");
   const [clinic, setClinic] = useState<any>(null);
   const [doctors, setDoctors] = useState<any[]>([]);
   const [selectedDoctor, setSelectedDoctor] = useState<any>(null);
-  const [date, setDate] = useState(new Date(Date.now() + 24 * 60 * 60 * 1000));
+  const [date, setDate] = useState(new Date(Date.now() + 86_400_000));
   const [shift, setShift] = useState<Shift>("MORNING");
   const [timeSlot, setTimeSlot] = useState<Slot | null>(null);
   const [showPicker, setShowPicker] = useState(false);
   const [loading, setLoading] = useState(true);
   const [booking, setBooking] = useState(false);
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     (async () => {
       try {
-        let resolvedClinicId = clinicId;
-        let resolvedDoctor: any = null;
-
+        let rcid = clinicId; let rdoc: any = null;
         if (doctorId && !clinicId) {
-          const { data: docData } = await api.get(`/api/search/doctors?q=`);
-          resolvedDoctor = (docData.data || []).find((d: any) => d.id === doctorId);
-          if (resolvedDoctor) resolvedClinicId = resolvedDoctor.clinicId;
-          setSelectedDoctor(resolvedDoctor);
+          const { data } = await api.get(`/api/search/doctors?q=`);
+          rdoc = (data.data || []).find((d: any) => d.id === doctorId);
+          if (rdoc) rcid = rdoc.clinicId;
+          setSelectedDoctor(rdoc);
         }
-
-        if (resolvedClinicId) {
-          const { data: clinicData } = await api.get(`/api/clinics/${resolvedClinicId}`);
-          setClinic(clinicData.clinic);
-
-          const { data: docs } = await api.get(`/api/clinics/${resolvedClinicId}/doctors`);
-          setDoctors(docs.data || []);
-
-          if (doctorId && !resolvedDoctor) {
+        if (rcid) {
+          const { data: cd } = await api.get(`/api/clinics/${rcid}`); setClinic(cd.clinic);
+          const { data: docs } = await api.get(`/api/clinics/${rcid}/doctors`); setDoctors(docs.data || []);
+          if (doctorId && !rdoc) {
             const d = (docs.data || []).find((x: any) => x.id === doctorId);
             if (d) setSelectedDoctor(d);
           }
         }
-      } catch (err: any) {
-        Alert.alert("Load failed", err?.response?.data?.error || err.message);
-      } finally {
-        setLoading(false);
-      }
+      } catch (e: any) { Alert.alert("Load failed", e?.response?.data?.error || e.message); }
+      finally { setLoading(false); }
     })();
   }, [clinicId, doctorId]);
 
-  // Reset slot when doctor or shift changes — the old slot may not exist in the new list
+  useEffect(() => { setTimeSlot(null); }, [selectedDoctor?.id, shift]);
   useEffect(() => {
-    setTimeSlot(null);
-  }, [selectedDoctor?.id, shift]);
-
-  // If the selected doctor has no night window, force back to MORNING
-  useEffect(() => {
-    if (
-      selectedDoctor &&
-      (selectedDoctor.nightStartMinute == null || selectedDoctor.nightEndMinute == null) &&
-      shift === "NIGHT"
-    ) {
-      setShift("MORNING");
-    }
+    if (selectedDoctor && (selectedDoctor.nightStartMinute == null || selectedDoctor.nightEndMinute == null) && shift === "NIGHT") setShift("MORNING");
   }, [selectedDoctor, shift]);
 
   const slots = buildSlots(selectedDoctor, shift);
-  const doctorHasNight =
-    selectedDoctor?.nightStartMinute != null &&
-    selectedDoctor?.nightEndMinute != null;
+  const doctorHasNight = selectedDoctor?.nightStartMinute != null && selectedDoctor?.nightEndMinute != null;
   const dateIsToday = isToday(date);
 
   async function confirm() {
-    if (!clinic || !selectedDoctor) {
-      Alert.alert("Please select a doctor");
-      return;
-    }
-    if (!timeSlot) {
-      Alert.alert("Please pick a time slot");
-      return;
-    }
-
+    if (!clinic || !selectedDoctor) return Alert.alert("Please select a doctor");
+    if (!timeSlot) return Alert.alert("Please pick a time slot");
     setBooking(true);
     try {
-      const apptDate = new Date(date);
-      apptDate.setHours(
-        Math.floor(timeSlot.minute / 60),
-        timeSlot.minute % 60,
-        0,
-        0
-      );
-
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      const d = new Date(date);
+      d.setHours(Math.floor(timeSlot.minute / 60), timeSlot.minute % 60, 0, 0);
       const { data } = await api.post("/api/appointments", {
-        doctorId: selectedDoctor.id,
-        clinicId: clinic.id,
-        appointmentDate: apptDate.toISOString(),
-        shift,                                     // send the shift to the backend
+        doctorId: selectedDoctor.id, clinicId: clinic.id, appointmentDate: d.toISOString(), shift,
       });
       onBooked(data.appointment.id);
-    } catch (err: any) {
-      Alert.alert("Booking failed", err?.response?.data?.error || err.message);
-    } finally {
-      setBooking(false);
-    }
+    } catch (e: any) { Alert.alert("Booking failed", e?.response?.data?.error || e.message); }
+    finally { setBooking(false); }
   }
 
-  if (loading) {
-    return (
-      <View style={{ flex: 1, justifyContent: "center" }}>
-        <ActivityIndicator />
-      </View>
-    );
-  }
+  // Generate the next 7 days for the horizontal scroller
+  const next7Days = Array.from({ length: 7 }).map((_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() + i);
+    return d;
+  });
+
+  if (loading) return <Screen><Header title="Confirm booking" onBack={onBack} /><ActivityIndicator color={C.primary} style={{ marginTop: S.xxxl }} /></Screen>;
+
+  const showStickyButton = selectedDoctor && timeSlot;
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: "#F9FAFB" }}
-      contentContainerStyle={{ paddingBottom: 80 }}
-      keyboardShouldPersistTaps="handled"
-    >
-      <View style={{ padding: 16, paddingTop: 50, backgroundColor: "#2563EB" }}>
-        <Pressable onPress={onBack}>
-          <Text style={{ color: "white", fontWeight: "600" }}>← Back</Text>
-        </Pressable>
-        <Text style={{ color: "white", fontSize: 22, fontWeight: "700", marginTop: 8 }}>
-          Confirm Booking
-        </Text>
-      </View>
-
-      <View style={{ padding: 16 }}>
+    <Screen>
+      <Header title="Confirm booking" subtitle="Pick a shift and time slot" onBack={onBack} />
+      
+      {/* Added extra bottom padding so the sticky button doesn't cover the inputs */}
+      <ScrollView contentContainerStyle={{ padding: S.lg, paddingBottom: showStickyButton ? 120 : insets.bottom + S.xxl }} keyboardShouldPersistTaps="handled">
         {clinic && (
-          <View style={{ backgroundColor: "white", padding: 16, borderRadius: 12, marginBottom: 16 }}>
-            <Text style={{ color: "#6B7280", fontSize: 12 }}>CLINIC</Text>
-            <Text style={{ fontWeight: "700", fontSize: 16, marginTop: 2 }}>{clinic.name}</Text>
-            <Text style={{ color: "#6B7280", fontSize: 13, marginTop: 2 }}>{clinic.address}</Text>
-          </View>
+          <Card style={{ marginBottom: S.lg }}>
+            <Text style={T.micro}>Clinic</Text>
+            <Text style={[T.bodyStrong, { marginTop: 4 }]}>{clinic.name}</Text>
+            <Text style={[T.caption, { marginTop: 2 }]}>{clinic.address}</Text>
+          </Card>
         )}
 
-        {!selectedDoctor && (
+        {!selectedDoctor ? (
           <>
-            <Text style={{ fontWeight: "700", fontSize: 16, marginBottom: 8 }}>Choose a doctor</Text>
+            <Section title="Choose a doctor" />
             {doctors.map((d) => (
-              <Pressable
+              <Card
                 key={d.id}
-                onPress={() => setSelectedDoctor(d)}
-                style={{
-                  backgroundColor: "white",
-                  padding: 14,
-                  borderRadius: 10,
-                  marginBottom: 8,
-                  borderWidth: 1,
-                  borderColor: "#E5E7EB",
-                }}
+                onPress={() => { Haptics.selectionAsync(); setSelectedDoctor(d); }}
+                style={{ flexDirection: "row", alignItems: "center", gap: S.md, marginBottom: S.sm }}
               >
-                <Text style={{ fontWeight: "600" }}>{d.name}</Text>
-                <Text style={{ color: "#6B7280", fontSize: 12 }}>
-                  {d.specialization ?? "General"}
-                </Text>
-                <Text style={{ color: "#9CA3AF", fontSize: 11, marginTop: 4 }}>
-                  ☀️ {minuteToLabel(d.visitStartMinute)}–{minuteToLabel(d.visitEndMinute)}
-                  {d.nightStartMinute != null && d.nightEndMinute != null && (
-                    <> · 🌙 {minuteToLabel(d.nightStartMinute)}–{minuteToLabel(d.nightEndMinute)}</>
-                  )}
-                </Text>
-              </Pressable>
+                <Avatar name={d.name} size={48} />
+                <View style={{ flex: 1 }}>
+                  <Text style={T.bodyStrong}>{d.name}</Text>
+                  <Text style={[T.captionStrong, { color: C.primaryText, marginTop: 2 }]}>
+                    {d.specialization ?? "General"}
+                  </Text>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+                    <ShiftPill icon="sunny-outline" label={`${minuteToLabel(d.visitStartMinute)}–${minuteToLabel(d.visitEndMinute)}`} />
+                    {d.nightStartMinute != null && d.nightEndMinute != null && (
+                      <ShiftPill icon="moon-outline" label={`${minuteToLabel(d.nightStartMinute)}–${minuteToLabel(d.nightEndMinute)}`} />
+                    )}
+                  </View>
+                </View>
+                <Ionicons name="chevron-forward" size={20} color={C.ink3} />
+              </Card>
             ))}
           </>
-        )}
-
-        {selectedDoctor && (
-          <View style={{ backgroundColor: "white", padding: 16, borderRadius: 12, marginBottom: 16 }}>
-            <Text style={{ color: "#6B7280", fontSize: 12 }}>DOCTOR</Text>
-            <Text style={{ fontWeight: "700", fontSize: 16, marginTop: 2 }}>
-              {selectedDoctor.name}
-            </Text>
-            <Text style={{ color: "#2563EB", fontSize: 13, marginTop: 2 }}>
-              {selectedDoctor.specialization ?? "General"}
-            </Text>
-          </View>
-        )}
-
-        {selectedDoctor && (
+        ) : (
           <>
-            <Text style={{ fontWeight: "700", fontSize: 16, marginBottom: 8 }}>Pick a date</Text>
-            <Pressable
-              onPress={() => setShowPicker(true)}
-              style={{
-                backgroundColor: "white",
-                borderWidth: 1,
-                borderColor: "#E5E7EB",
-                padding: 14,
-                borderRadius: 10,
-                marginBottom: 16,
-              }}
-            >
-              <Text style={{ fontWeight: "600" }}>📅 {date.toDateString()}</Text>
-            </Pressable>
+            {/* Added a subtle shadow here to make the selected doctor pop */}
+            <Card selected style={{ 
+              marginBottom: S.lg, flexDirection: "row", alignItems: "center", gap: S.md,
+              shadowColor: C.primary, shadowOpacity: mode === "dark" ? 0.2 : 0.1, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3
+            }}>
+              <Avatar name={selectedDoctor.name} size={48} />
+              <View style={{ flex: 1 }}>
+                <Text style={T.bodyStrong}>{selectedDoctor.name}</Text>
+                <Text style={[T.captionStrong, { color: C.primaryText, marginTop: 2 }]}>
+                  {selectedDoctor.specialization ?? "General"}
+                </Text>
+              </View>
+              <Pressable onPress={() => setSelectedDoctor(null)} hitSlop={8}>
+                <Text style={[T.captionStrong, { color: C.primaryText }]}>Change</Text>
+              </Pressable>
+            </Card>
 
+            <Section title="Pick a date" />
+            {/* THE NEW HORIZONTAL DATE SCROLLER */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: S.lg, marginHorizontal: -S.lg }} contentContainerStyle={{ paddingHorizontal: S.lg, gap: S.sm }}>
+              {next7Days.map((d, i) => {
+                const isSelected = d.toDateString() === date.toDateString();
+                const dayName = d.toLocaleDateString("en-US", { weekday: "short" });
+                const dayNum = d.getDate();
+                return (
+                  <Pressable
+                    key={i}
+                    onPress={() => { Haptics.selectionAsync(); setDate(d); setTimeSlot(null); }}
+                    style={{
+                      alignItems: "center", justifyContent: "center",
+                      backgroundColor: isSelected ? C.primary : C.surface,
+                      borderWidth: 1, borderColor: isSelected ? C.primary : C.border,
+                      borderRadius: R.md, paddingVertical: S.md, paddingHorizontal: S.lg,
+                      minWidth: 64,
+                    }}
+                  >
+                    <Text style={{ color: isSelected ? C.onPrimary : C.ink3, fontSize: 11, fontWeight: "600", textTransform: "uppercase" }}>{dayName}</Text>
+                    <Text style={{ color: isSelected ? C.onPrimary : C.ink, fontSize: 20, fontWeight: "700", marginTop: 2 }}>{dayNum}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            
+            {/* Keep the native picker for dates further out */}
+            <Pressable onPress={() => setShowPicker(true)} style={{ marginBottom: S.lg }}>
+              <Card>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                  <Text style={[T.body, { color: C.primaryText, fontWeight: "500" }]}>Need a different date?</Text>
+                  <Ionicons name="calendar-outline" size={20} color={C.primaryText} />
+                </View>
+              </Card>
+            </Pressable>
+            
             {showPicker && (
               <DateTimePicker
-                value={date}
-                mode="date"
-                display={Platform.OS === "ios" ? "spinner" : "default"}
-                minimumDate={new Date()}
-                onChange={(_, selected) => {
-                  setShowPicker(Platform.OS === "ios");
-                  if (selected) {
-                    setDate(selected);
-                    setTimeSlot(null);
-                  }
-                }}
+                value={date} mode="date" display={Platform.OS === "ios" ? "spinner" : "default"} minimumDate={new Date()}
+                onChange={(_, sel) => { setShowPicker(Platform.OS === "ios"); if (sel) { setDate(sel); setTimeSlot(null); } }}
               />
             )}
 
-            {/* ── Shift toggle ── */}
-            <Text style={{ fontWeight: "700", fontSize: 16, marginBottom: 8 }}>Shift</Text>
-            <View style={{ flexDirection: "row", gap: 8, marginBottom: 16 }}>
-              <Pressable
-                onPress={() => { setShift("MORNING"); setTimeSlot(null); }}
-                style={{
-                  flex: 1,
-                  padding: 12,
-                  borderRadius: 10,
-                  backgroundColor: shift === "MORNING" ? "#F59E0B" : "white",
-                  borderWidth: 1,
-                  borderColor: shift === "MORNING" ? "#F59E0B" : "#E5E7EB",
-                  alignItems: "center",
-                }}
-              >
-                <Text
-                  style={{
-                    color: shift === "MORNING" ? "white" : "#374151",
-                    fontWeight: "700",
-                  }}
-                >
-                  ☀️ Morning
-                </Text>
-                <Text
-                  style={{
-                    color: shift === "MORNING" ? "#FEF3C7" : "#9CA3AF",
-                    fontSize: 11,
-                    marginTop: 2,
-                  }}
-                >
-                  {minuteToLabel(selectedDoctor.visitStartMinute)}–{minuteToLabel(selectedDoctor.visitEndMinute)}
-                </Text>
-              </Pressable>
-
-              {doctorHasNight && (
-                <Pressable
-                  onPress={() => { setShift("NIGHT"); setTimeSlot(null); }}
-                  style={{
-                    flex: 1,
-                    padding: 12,
-                    borderRadius: 10,
-                    backgroundColor: shift === "NIGHT" ? "#7C3AED" : "white",
-                    borderWidth: 1,
-                    borderColor: shift === "NIGHT" ? "#7C3AED" : "#E5E7EB",
-                    alignItems: "center",
-                  }}
-                >
-                  <Text
-                    style={{
-                      color: shift === "NIGHT" ? "white" : "#374151",
-                      fontWeight: "700",
-                    }}
-                  >
-                    🌙 Night
-                  </Text>
-                  <Text
-                    style={{
-                      color: shift === "NIGHT" ? "#EDE9FE" : "#9CA3AF",
-                      fontSize: 11,
-                      marginTop: 2,
-                    }}
-                  >
-                    {minuteToLabel(selectedDoctor.nightStartMinute)}–{minuteToLabel(selectedDoctor.nightEndMinute)}
-                  </Text>
-                </Pressable>
-              )}
+            <Section title="Shift" />
+            <View style={{ flexDirection: "row", gap: S.sm, marginBottom: S.lg }}>
+              <ShiftButton label="Morning" icon="sunny-outline" active={shift === "MORNING"} onPress={() => setShift("MORNING")} />
+              {doctorHasNight && <ShiftButton label="Night" icon="moon-outline" active={shift === "NIGHT"} onPress={() => setShift("NIGHT")} variant="night" />}
             </View>
 
-            {/* ── Slot grid ── */}
-            <Text style={{ fontWeight: "700", fontSize: 16, marginBottom: 8 }}>
-              Pick a time slot
-            </Text>
-
+            <Section title="Time slot" />
             {slots.length === 0 ? (
-              <View style={{ backgroundColor: "white", padding: 16, borderRadius: 10, marginBottom: 16 }}>
-                <Text style={{ color: "#6B7280", textAlign: "center" }}>
-                  No slots available in this shift.
-                </Text>
-              </View>
+              <Card style={{ marginBottom: S.lg }}>
+                <Text style={[T.caption, { textAlign: "center" }]}>No slots available in this shift.</Text>
+              </Card>
             ) : (
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 16 }}>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: S.sm, marginBottom: S.lg }}>
                 {slots.map((slot) => {
                   const selected = timeSlot?.minute === slot.minute;
                   const past = dateIsToday && isSlotPast(date, slot.minute);
                   const disabled = past || booking;
-
                   return (
                     <Pressable
-                      key={`${slot.shift}-${slot.key}`}
-                      onPress={() => !disabled && setTimeSlot(slot)}
+                      key={slot.key}
                       disabled={disabled}
-                      style={{
-                        paddingHorizontal: 14,
-                        paddingVertical: 8,
-                        borderRadius: 20,
+                      onPress={() => { Haptics.selectionAsync(); setTimeSlot(slot); }}
+                      android_ripple={{ color: selected ? "rgba(255,255,255,0.18)" : C.primaryTintStrong }}
+                      style={({ pressed }) => [{
+                        paddingHorizontal: S.lg, paddingVertical: 10, borderRadius: R.full,
                         backgroundColor: selected
-                          ? shift === "NIGHT" ? "#7C3AED" : "#2563EB"
-                          : past
-                            ? "#F3F4F6"
-                            : "white",
+                          ? (shift === "NIGHT" ? C.night : C.primary)
+                          : pressed ? C.primaryTint : C.surface,
                         borderWidth: 1,
-                        borderColor: selected
-                          ? shift === "NIGHT" ? "#7C3AED" : "#2563EB"
-                          : "#E5E7EB",
-                        opacity: past ? 0.45 : 1,
-                      }}
+                        borderColor: selected ? (shift === "NIGHT" ? C.night : C.primary) : C.border,
+                        opacity: past ? 0.4 : 1,
+                        overflow: "hidden",
+                      }]}
                     >
-                      <Text
-                        style={{
-                          color: selected
-                            ? "white"
-                            : past
-                              ? "#9CA3AF"
-                              : "#374151",
-                          fontWeight: "600",
-                          fontSize: 13,
-                        }}
-                      >
-                        {slot.label}
-                      </Text>
+                      <Text style={{ color: selected ? C.white : C.ink, fontWeight: "600", fontSize: 13 }}>{slot.label}</Text>
                     </Pressable>
                   );
                 })}
               </View>
             )}
 
-            <Text style={{ fontWeight: "700", fontSize: 16, marginBottom: 8, marginTop: 4 }}>
-              Symptoms
-            </Text>
-            <TextInput
-              value={symptoms}
-              onChangeText={setSymptoms}
-              placeholder="e.g. fever, headache, cough"
-              placeholderTextColor="#9CA3AF"
-              multiline
-              style={{
-                backgroundColor: "white",
-                borderWidth: 1,
-                borderColor: "#E5E7EB",
-                borderRadius: 10,
-                padding: 12,
-                minHeight: 60,
-                textAlignVertical: "top",
-                marginBottom: 16,
-                color: "#111827",
-              }}
-            />
-
-            <Text style={{ fontWeight: "700", fontSize: 16, marginBottom: 8 }}>
-              Notes for doctor
-            </Text>
-            <TextInput
-              value={notes}
-              onChangeText={setNotes}
-              placeholder="Anything the doctor should know (optional)"
-              placeholderTextColor="#9CA3AF"
-              style={{
-                backgroundColor: "white",
-                borderWidth: 1,
-                borderColor: "#E5E7EB",
-                borderRadius: 10,
-                padding: 12,
-                marginBottom: 16,
-                color: "#111827",
-              }}
-            />
-
-            <Pressable
-              onPress={confirm}
-              disabled={booking || !timeSlot}
-              style={{
-                marginTop: 12,
-                marginBottom: 20,
-                backgroundColor: booking || !timeSlot ? "#93C5FD" : "#16A34A",
-                padding: 16,
-                borderRadius: 10,
-                alignItems: "center",
-              }}
-            >
-              {booking ? (
-                <ActivityIndicator color="white" />
-              ) : (
-                <Text style={{ color: "white", fontWeight: "700", fontSize: 16 }}>
-                  Confirm Booking
-                </Text>
-              )}
-            </Pressable>
+            <Input label="Symptoms" value={symptoms} onChangeText={setSymptoms} placeholder="e.g. fever, headache" multiline style={{ minHeight: 70, textAlignVertical: "top" }} />
+            <Input label="Notes for doctor (optional)" value={notes} onChangeText={setNotes} placeholder="Anything the doctor should know" />
           </>
         )}
-      </View>
-    </ScrollView>
+      </ScrollView>
+
+      {/* THE NEW STICKY BOTTOM BUTTON */}
+      {showStickyButton && (
+        <View style={{
+          position: "absolute", bottom: 0, left: 0, right: 0,
+          backgroundColor: C.surface,
+          paddingHorizontal: S.lg, paddingTop: S.md, paddingBottom: Math.max(insets.bottom, S.lg),
+          borderTopWidth: 1, borderTopColor: C.border,
+        }}>
+          <Button 
+            title={`Confirm for ${timeSlot.label}`} 
+            onPress={confirm} 
+            loading={booking} 
+            disabled={!timeSlot} 
+            style={{ shadowColor: C.primary, shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 5 }} 
+          />
+        </View>
+      )}
+    </Screen>
+  );
+}
+
+function ShiftPill({ icon, label }: { icon: any; label: string }) {
+  const { C, T } = useTheme();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: C.surfaceMuted, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 }}>
+      <Ionicons name={icon} size={11} color={C.ink2} />
+      <Text style={[T.caption, { fontSize: 11 }]}>{label}</Text>
+    </View>
+  );
+}
+function ShiftButton({ label, icon, active, onPress, variant = "primary" }: {
+  label: string; icon: any; active: boolean; onPress: () => void; variant?: "primary" | "night";
+}) {
+  const { C } = useTheme();
+  const accent = variant === "night" ? C.night : C.warning;
+  return (
+    <Pressable onPress={() => { Haptics.selectionAsync(); onPress(); }} style={({ pressed }) => [{
+      flex: 1, padding: 12, borderRadius: R.md, alignItems: "center",
+      backgroundColor: active ? accent : pressed ? C.primaryTint : C.surface,
+      borderWidth: 1, borderColor: active ? accent : C.border,
+    }]}>
+      <Ionicons name={icon} size={18} color={active ? C.white : C.ink2} />
+      <Text style={{ color: active ? C.white : C.ink, fontWeight: "600", fontSize: 13, marginTop: 4 }}>{label}</Text>
+    </Pressable>
   );
 }

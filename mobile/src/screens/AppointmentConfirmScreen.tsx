@@ -1,258 +1,149 @@
 import { useEffect, useState } from "react";
-import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
+import { View, Text, ScrollView } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MotiView } from "moti";
+import { Ionicons } from "@expo/vector-icons";
+import { Screen, Button, Badge, Card, LoadingScreen } from "../components/ui";
+import { useTheme } from "../ThemeProvider";
 import { api } from "../api/client";
+import { S, R } from "../theme";
+import { LinearGradient } from "expo-linear-gradient";
 
-function formatMinutes(min: number) {
-  const h = Math.floor(min / 60);
-  const m = min % 60;
-  const ampm = h < 12 ? "AM" : "PM";
+function formatMinutes(m: number) {
+  const h = Math.floor(m / 60), mm = m % 60, ampm = h < 12 ? "AM" : "PM";
   const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
-  return `${h12}:${m.toString().padStart(2, "0")} ${ampm}`;
+  return `${h12}:${mm.toString().padStart(2, "0")} ${ampm}`;
 }
-
-function formatDelay(seconds: number | null | undefined): string {
-  if (seconds === null || seconds === undefined) return "—";
-  if (seconds <= 0) return "Now";
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = seconds % 60;
+function formatDelay(sec: number | null | undefined) {
+  if (sec == null) return "—";
+  if (sec <= 0) return "Now";
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
   if (h > 0) return `${h}h ${m}m`;
   if (m > 0) return `${m}m ${s}s`;
   return `${s}s`;
 }
-
-function confColor(c: number) {
-  if (c >= 0.75) return { bg: "#DCFCE7", fg: "#166534", label: "Usually accurate", dot: "🟢" };
-  if (c >= 0.45) return { bg: "#FEF3C7", fg: "#92400E", label: "Limited data", dot: "🟡" };
-  return { bg: "#FEE2E2", fg: "#991B1B", label: "Early estimate", dot: "🔴" };
+function confMeta(c: number) {
+  if (c >= 0.75) return { label: "Usually accurate", variant: "success" as const };
+  if (c >= 0.45) return { label: "Limited data", variant: "warning" as const };
+  return { label: "Early estimate", variant: "danger" as const };
 }
 
 export default function AppointmentConfirmScreen({
-  appointmentId,
-  onViewQueue,
-  onDone,
-  onOpenAi,
+  appointmentId, onViewQueue, onDone, onOpenAi,
 }: {
-  appointmentId: number;
-  onViewQueue: (doctorId: number) => void;
-  onDone: () => void;
-  onOpenAi: () => void;
+  appointmentId: number; onViewQueue: (doctorId: number) => void; onDone: () => void; onOpenAi: () => void;
 }) {
+  const { C, T } = useTheme();
   const [appointment, setAppointment] = useState<any>(null);
   const [prediction, setPrediction] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const insets = useSafeAreaInsets();
 
   async function load() {
     try {
       const { data } = await api.get(`/api/appointments/my?limit=50`);
       const appt = (data.data || []).find((a: any) => a.id === appointmentId);
       if (appt) setAppointment(appt);
-
       const { data: pred } = await api.get(`/api/predictions/appointment/${appointmentId}`);
       setPrediction(pred);
-    } catch (err) {
-      console.log("[confirm] load err", err);
-    }
+    } catch {}
   }
+  useEffect(() => { (async () => { await load(); setLoading(false); })(); }, [appointmentId]);
+  useEffect(() => { const t = setInterval(load, 5000); return () => clearInterval(t); }, [appointmentId]);
 
-  useEffect(() => {
-    (async () => {
-      await load();
-      setLoading(false);
-    })();
-  }, [appointmentId]);
+  if (loading) return <LoadingScreen />;
+  if (!appointment) return <Screen><View style={{ flex: 1, justifyContent: "center", padding: S.xxl }}><Text style={T.h2}>Appointment not found</Text></View></Screen>;
 
-  useEffect(() => {
-    const t = setInterval(load, 5000);
-    return () => clearInterval(t);
-  }, [appointmentId]);
-
-  if (loading) {
-    return (
-      <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-        <ActivityIndicator />
-      </View>
-    );
-  }
-
-  if (!appointment) {
-    return (
-      <View style={{ flex: 1, padding: 24, justifyContent: "center" }}>
-        <Text>Appointment not found.</Text>
-      </View>
-    );
-  }
-
-  const conf = prediction?.prediction ? confColor(prediction.prediction.confidence) : null;
+  const conf = prediction?.prediction ? confMeta(prediction.prediction.confidence) : null;
 
   return (
-    <ScrollView
-       style={{ flex: 1, backgroundColor: "#F9FAFB" }}
-       contentContainerStyle={{ paddingBottom: 60 }}
-    >
-      <View style={{ padding: 24, paddingTop: 60, backgroundColor: "#16A34A", alignItems: "center" }}>
-        <Text style={{ fontSize: 48 }}>✅</Text>
-        <Text style={{ color: "white", fontSize: 20, fontWeight: "700", marginTop: 8 }}>
-          Appointment Confirmed
-        </Text>
-      </View>
-
-      <View style={{ padding: 16 }}>
-        <MotiView
-          from={{ opacity: 0, translateY: 20 }}
-          animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: "timing", duration: 400 }}
-          style={{
-            backgroundColor: "white",
-            padding: 24,
-            borderRadius: 16,
-            alignItems: "center",
-            marginBottom: 16,
-          }}
-        >
-          <Text style={{ fontSize: 12, color: "#6B7280", textTransform: "uppercase" }}>Your Token</Text>
-          <Text style={{ fontSize: 64, fontWeight: "700", color: "#2563EB", marginVertical: 8 }}>
-            #{appointment.tokenNumber}
-          </Text>
-          <Text style={{ color: "#6B7280", fontSize: 13, marginBottom: 4 }}>
-            {appointment.clinic?.name}
-          </Text>
-          <Text style={{ fontWeight: "700", fontSize: 15 }}>{appointment.doctor?.name}</Text>
-          <Text style={{ color: "#2563EB", fontSize: 12 }}>
-            Room {appointment.doctor?.roomNumber} · ৳{appointment.doctor?.serviceCharge}
-          </Text>
-	{(() => {
-	  const isNight = appointment?.shift === "NIGHT";
-	  const start = isNight
-	    ? appointment?.doctor?.nightStartMinute ?? null
-	    : appointment?.doctor?.visitStartMinute ?? null;
-	  const end = isNight
-	    ? appointment?.doctor?.nightEndMinute ?? null
-	    : appointment?.doctor?.visitEndMinute ?? null;
-	
-	  if (start == null || end == null) return null;
-
-	  return (
-	    <Text style={{ color: "#6B7280", fontSize: 13, marginTop: 4 }}>
-	      {isNight ? "🌙 Night shift" : "☀️ Morning shift"} ·{" "}
-	      {formatMinutes(start)} – {formatMinutes(end)}
-	    </Text>
-	  );
-	})()}
+    <Screen>
+      <ScrollView contentContainerStyle={{ padding: S.lg, paddingTop: S.lg, paddingBottom: insets.bottom + S.xxl }}>
+        <MotiView from={{ opacity: 0, translateY: 8 }} animate={{ opacity: 1, translateY: 0 }} transition={{ type: "timing", duration: 320 }} style={{ alignItems: "center", marginBottom: S.xl }}>
+          <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: C.successTint, alignItems: "center", justifyContent: "center", marginBottom: S.md }}>
+            <Ionicons name="checkmark" size={26} color={C.success} />
+          </View>
+          <Text style={T.h1}>Appointment confirmed</Text>
+          <Text style={[T.caption, { marginTop: 4 }]}>{appointment.clinic?.name}</Text>
         </MotiView>
 
-        {/* Live status */}
-        <View style={{ backgroundColor: "white", padding: 20, borderRadius: 12, marginBottom: 16 }}>
-          <Text style={{ fontSize: 12, color: "#6B7280", textTransform: "uppercase" }}>Status</Text>
-          <Text style={{ fontSize: 24, fontWeight: "700", color: "#2563EB", marginVertical: 4 }}>
-            {appointment.liveStatus || appointment.status}
-          </Text>
-          <Text style={{ fontSize: 12, color: "#6B7280" }}>
-            Delay: {formatDelay(appointment.delaySeconds)}
-          </Text>
-          {appointment.position && appointment.totalForDay && (
-            <Text style={{ fontSize: 12, color: "#6B7280", marginTop: 4 }}>
-              Position {appointment.position} of {appointment.totalForDay} today
-            </Text>
-          )}
-        </View>
+        {/* Hero token card — solid brand blue, white numerals */}
 
-        {/* Prediction */}
-        {prediction?.prediction && conf && (
-          <View
-            style={{
-              backgroundColor: "white",
-              padding: 20,
-              borderRadius: 12,
-              marginBottom: 16,
-              borderLeftWidth: 4,
-              borderLeftColor: conf.fg,
-            }}
-          >
-            <Text style={{ fontSize: 12, color: "#6B7280", textTransform: "uppercase" }}>
-              ⏱ Estimated wait
-            </Text>
-            <View style={{ flexDirection: "row", alignItems: "baseline", marginTop: 4 }}>
-	    <Text style={{ fontSize: 40, fontWeight: "700", color: "#111827" }}>
-	       {prediction.prediction.predictedMinutes >= 60
-	          ? `${Math.floor(prediction.prediction.predictedMinutes / 60)}h ${prediction.prediction.predictedMinutes % 60}m`
-	          : `~${prediction.prediction.predictedMinutes} min`}
-	    </Text>
-            </View>
-            <Text style={{ fontSize: 13, color: "#6B7280", marginBottom: 12 }}>
-              Range: {prediction.prediction.predictedRangeMinutes[0]}–
-              {prediction.prediction.predictedRangeMinutes[1]} min
-            </Text>
-            <View
-              style={{
-                backgroundColor: conf.bg,
-                paddingHorizontal: 10,
-                paddingVertical: 6,
-                borderRadius: 8,
-                alignSelf: "flex-start",
-              }}
-            >
-              <Text style={{ color: conf.fg, fontWeight: "600", fontSize: 12 }}>
-                {conf.dot} {Math.round(prediction.prediction.confidence * 100)}% confidence — {conf.label}
-              </Text>
-            </View>
-          </View>
-        )}
-
-        <Pressable
-          onPress={() => {
-            console.log("[queue] tap", JSON.stringify({
-              hasAppt: !!appointment,
-              hasDoctor: !!appointment?.doctor,
-              doctorId: appointment?.doctor?.id,
-            }));
-            if (appointment?.doctor?.id) {
-              onViewQueue(appointment.doctor.id);
-            } else {
-              alert("Doctor info missing — try reloading");
-            }
-          }}
-          style={{
-            backgroundColor: "#2563EB",
-            padding: 16,
-            borderRadius: 12,
-            alignItems: "center",
-            marginBottom: 10,
-          }}
-        >
-          <Text style={{ color: "white", fontWeight: "700", fontSize: 16 }}>📊 View Live Queue</Text>
-        </Pressable>
-
-	<Pressable
-	  onPress={onOpenAi}
+	<LinearGradient
+	  colors={["#00E5FF", "#0055FF"]} // The logo's exact colors
+	  start={{ x: 0, y: 0 }}
+	  end={{ x: 1, y: 1 }}
 	  style={{
-	    backgroundColor: "#7C3AED",
-	    padding: 16,
-	    borderRadius: 12,
+	    borderRadius: R.xl,
+	    paddingVertical: S.xxl + 8,
+	    paddingHorizontal: S.xl,
 	    alignItems: "center",
-	    marginBottom: 10,
+	    marginBottom: S.md,
 	  }}
 	>
-	  <Text style={{ color: "white", fontWeight: "700", fontSize: 16 }}>
-	    🤖 Ask Should I Go Now?
+	  <Text style={{ color: "rgba(255,255,255,0.8)", fontSize: 11, fontWeight: "700", letterSpacing: 1.2, textTransform: "uppercase" }}>
+	    Your token
 	  </Text>
-	</Pressable>
+	  <Text style={{
+	    color: "#FFFFFF",
+	    fontSize: 76, lineHeight: 84, fontWeight: "800",
+	    letterSpacing: -2.4, fontVariant: ["tabular-nums"],
+	    marginTop: 4,
+	  }}>
+	    #{appointment.tokenNumber}
+	  </Text>
+          <Text style={{ color: "rgba(255,255,255,0.94)", fontWeight: "600", fontSize: 16, marginTop: 4 }}>
+            {appointment.doctor?.name}
+          </Text>
+          <Text style={{ color: "rgba(255,255,255,0.7)", fontSize: 12, marginTop: 2 }}>
+            Room {appointment.doctor?.roomNumber} · ৳{appointment.doctor?.serviceCharge}
+          </Text>
+          {(() => {
+            const isNight = appointment?.shift === "NIGHT";
+            const start = isNight ? appointment?.doctor?.nightStartMinute : appointment?.doctor?.visitStartMinute;
+            const end = isNight ? appointment?.doctor?.nightEndMinute : appointment?.doctor?.visitEndMinute;
+            if (start == null || end == null) return null;
+            return (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: S.md, backgroundColor: "rgba(255,255,255,0.14)", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 }}>
+                <Ionicons name={isNight ? "moon-outline" : "sunny-outline"} size={13} color={C.onPrimary} />
+                <Text style={{ color: C.onPrimary, fontSize: 12, fontWeight: "600" }}>
+                  {isNight ? "Night" : "Morning"} · {formatMinutes(start)} – {formatMinutes(end)}
+                </Text>
+              </View>
+            );
+          })()}
+        </LinearGradient>
 
-        <Pressable
-          onPress={onDone}
-          style={{
-            backgroundColor: "white",
-            borderWidth: 1,
-            borderColor: "#E5E7EB",
-            padding: 16,
-            borderRadius: 12,
-            alignItems: "center",
-          }}
-        >
-          <Text style={{ fontWeight: "600", color: "#374151" }}>Back to Home</Text>
-        </Pressable>
-      </View>
-    </ScrollView>
+        <Card style={{ marginBottom: S.md }}>
+          <Text style={T.micro}>Status</Text>
+          <Text style={[T.h2, { color: C.primaryText, marginTop: 4 }]}>
+            {appointment.liveStatus || appointment.status}
+          </Text>
+          <Text style={[T.caption, { marginTop: 4 }]}>Delay · {formatDelay(appointment.delaySeconds)}</Text>
+          {appointment.position && appointment.totalForDay && (
+            <Text style={[T.caption, { marginTop: 2 }]}>Position {appointment.position} of {appointment.totalForDay} today</Text>
+          )}
+        </Card>
+
+        {prediction?.prediction && conf && (
+          <Card style={{ marginBottom: S.md }}>
+            <Text style={T.micro}>Estimated wait</Text>
+            <Text style={[T.display, { marginTop: 4 }]}>
+              {prediction.prediction.predictedMinutes >= 60
+                ? `${Math.floor(prediction.prediction.predictedMinutes / 60)}h ${prediction.prediction.predictedMinutes % 60}m`
+                : `~${prediction.prediction.predictedMinutes} min`}
+            </Text>
+            <Text style={[T.caption, { marginTop: 4, marginBottom: S.md }]}>
+              Range: {prediction.prediction.predictedRangeMinutes[0]}–{prediction.prediction.predictedRangeMinutes[1]} min
+            </Text>
+            <Badge label={`${Math.round(prediction.prediction.confidence * 100)}% confidence · ${conf.label}`} variant={conf.variant} dot />
+          </Card>
+        )}
+
+        <Button title="View live queue" icon="pulse" onPress={() => appointment?.doctor?.id && onViewQueue(appointment.doctor.id)} style={{ marginBottom: S.sm }} />
+        <Button title="Ask should I go now?" icon="sparkles-outline" onPress={onOpenAi} style={{ marginBottom: S.sm }} />
+        <Button title="Back to home" variant="secondary" onPress={onDone} />
+      </ScrollView>
+    </Screen>
   );
 }

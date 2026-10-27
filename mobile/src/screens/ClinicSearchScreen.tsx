@@ -1,30 +1,22 @@
 import { useEffect, useState } from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  ScrollView,
-  ActivityIndicator,
-} from "react-native";
+import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Picker } from "@react-native-picker/picker";
+import { Ionicons } from "@expo/vector-icons";
+import { Screen, Header, Card, Input, EmptyState, Badge } from "../components/ui";
 import { api } from "../api/client";
+import { S, R } from "../theme";
+import { useTheme } from "../ThemeProvider";
 
 type Tab = "clinic" | "doctor";
 
 export default function ClinicSearchScreen({
-  onBack,
-  onSelectClinic,
-  onSelectDoctor,
-  onViewClinic,
-  onOpenMap,
+  onBack, onSelectClinic, onSelectDoctor, onViewClinic, onOpenMap,
 }: {
-  onBack: () => void;
-  onSelectClinic: (clinicId: number) => void;
-  onSelectDoctor: (doctorId: number) => void;
-  onViewClinic: (clinicId: number) => void;
-  onOpenMap: () => void;
+  onBack: () => void; onSelectClinic: (id: number) => void; onSelectDoctor: (id: number) => void;
+  onViewClinic: (id: number) => void; onOpenMap: () => void;
 }) {
+  const { C, T } = useTheme();
   const [tab, setTab] = useState<Tab>("clinic");
   const [q, setQ] = useState("");
   const [clinics, setClinics] = useState<any[]>([]);
@@ -32,239 +24,113 @@ export default function ClinicSearchScreen({
   const [specializations, setSpecializations] = useState<string[]>([]);
   const [selectedSpec, setSelectedSpec] = useState<string>("");
   const [loading, setLoading] = useState(false);
+  const insets = useSafeAreaInsets();
 
-  // Load specialties once — for the dropdown
   useEffect(() => {
     (async () => {
-      try {
-        const { data } = await api.get("/api/search/specializations");
-        setSpecializations(data.data ?? []);
-      } catch (err) {
-        console.log("[search] specializations load failed", err);
-      }
+      try { const { data } = await api.get("/api/search/specializations"); setSpecializations(data.data ?? []); } catch {}
     })();
   }, []);
 
-  // Search when tab / query / specialty changes
   useEffect(() => {
     const t = setTimeout(async () => {
       setLoading(true);
       try {
         if (tab === "clinic") {
-          const { data } = await api.get(
-            `/api/search/clinics?q=${encodeURIComponent(q)}`
-          );
+          const { data } = await api.get(`/api/search/clinics?q=${encodeURIComponent(q)}`);
           setClinics(data.data || []);
         } else {
-          const spec = selectedSpec
-            ? `&specialization=${encodeURIComponent(selectedSpec)}`
-            : "";
-          const { data } = await api.get(
-            `/api/search/doctors?q=${encodeURIComponent(q)}${spec}`
-          );
+          const spec = selectedSpec ? `&specialization=${encodeURIComponent(selectedSpec)}` : "";
+          const { data } = await api.get(`/api/search/doctors?q=${encodeURIComponent(q)}${spec}`);
           setDoctors(data.data || []);
         }
-      } catch (err) {
-        console.log("[search] failed", err);
-      }
-      setLoading(false);
+      } catch {} finally { setLoading(false); }
     }, 300);
     return () => clearTimeout(t);
   }, [q, tab, selectedSpec]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#F9FAFB" }}>
-      <View style={{ padding: 16, paddingTop: 50, backgroundColor: "#2563EB" }}>
-        <Pressable onPress={onBack}>
-          <Text style={{ color: "white", fontWeight: "600" }}>← Back</Text>
-        </Pressable>
-        <Text style={{ color: "white", fontSize: 22, fontWeight: "700", marginTop: 8 }}>
-          Find a Clinic or Doctor
-        </Text>
+    <Screen>
+      <Header title="Find clinic or doctor" onBack={onBack} />
+      <View style={{ backgroundColor: C.surface, borderBottomWidth: 1, borderBottomColor: C.border }}>
+        <View style={{ flexDirection: "row", paddingHorizontal: S.lg }}>
+          {(["clinic", "doctor"] as Tab[]).map((t) => (
+            <Pressable key={t} onPress={() => setTab(t)} style={{
+              flex: 1, paddingVertical: S.md, alignItems: "center",
+              borderBottomWidth: 2, borderBottomColor: tab === t ? C.primary : "transparent",
+            }}>
+              <Text style={{ fontWeight: "600", color: tab === t ? C.primary : C.ink2, fontSize: 14 }}>
+                By {t}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
       </View>
 
-      {/* Tab switcher */}
-      <View
-        style={{
-          flexDirection: "row",
-          backgroundColor: "white",
-          borderBottomWidth: 1,
-          borderBottomColor: "#E5E7EB",
-        }}
-      >
-        <Pressable
-          onPress={() => setTab("clinic")}
-          style={{
-            flex: 1,
-            padding: 14,
-            alignItems: "center",
-            borderBottomWidth: 3,
-            borderBottomColor: tab === "clinic" ? "#2563EB" : "transparent",
-          }}
-        >
-          <Text
-            style={{
-              fontWeight: "700",
-              color: tab === "clinic" ? "#2563EB" : "#6B7280",
-            }}
-          >
-            By Clinic
-          </Text>
-        </Pressable>
-        <Pressable
-          onPress={() => setTab("doctor")}
-          style={{
-            flex: 1,
-            padding: 14,
-            alignItems: "center",
-            borderBottomWidth: 3,
-            borderBottomColor: tab === "doctor" ? "#2563EB" : "transparent",
-          }}
-        >
-          <Text
-            style={{
-              fontWeight: "700",
-              color: tab === "doctor" ? "#2563EB" : "#6B7280",
-            }}
-          >
-            By Doctor
-          </Text>
-        </Pressable>
-      </View>
+      <ScrollView contentContainerStyle={{ padding: S.lg, paddingBottom: insets.bottom + S.xxl }} keyboardShouldPersistTaps="handled">
+        <View style={{ marginBottom: S.md }}>
+          <Pressable onPress={onOpenMap} style={{
+            flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 8,
+            backgroundColor: C.primaryBg, padding: 12, borderRadius: R.md,
+          }}>
+            <Ionicons name="map-outline" size={18} color={C.primary} />
+            <Text style={{ color: C.primary, fontWeight: "600" }}>Show on map</Text>
+          </Pressable>
+        </View>
 
-      {/* Search + map + dropdown */}
-      <View
-        style={{
-          padding: 16,
-          backgroundColor: "white",
-          borderBottomWidth: 1,
-          borderBottomColor: "#E5E7EB",
-        }}
-      >
-        <Pressable
-          onPress={onOpenMap}
-          style={{
-            backgroundColor: "#DBEAFE",
-            padding: 12,
-            borderRadius: 10,
-            alignItems: "center",
-            marginBottom: 12,
-            flexDirection: "row",
-            justifyContent: "center",
-            gap: 6,
-          }}
-        >
-          <Text style={{ color: "#1E40AF", fontWeight: "700" }}>
-            🗺️ Show on Map
-          </Text>
-        </Pressable>
-
-        <TextInput
+        <Input
           value={q}
           onChangeText={setQ}
-          placeholder={
-            tab === "clinic"
-              ? "Search place, clinic name..."
-              : "Search doctor name..."
-          }
-          placeholderTextColor="#9CA3AF"
-          style={{
-            backgroundColor: "#F3F4F6",
-            padding: 12,
-            borderRadius: 10,
-            fontSize: 15,
-          }}
+          placeholder={tab === "clinic" ? "Search clinic or area…" : "Search doctor name…"}
         />
 
-        {/* Dropdown: only on doctor tab */}
         {tab === "doctor" && specializations.length > 0 && (
-          <>
-            <Text style={{ fontWeight: "700", marginTop: 12, marginBottom: 6 }}>
-              Filter by specialty
-            </Text>
-            <View
-              style={{
-                backgroundColor: "#F9FAFB",
-                borderWidth: 1,
-                borderColor: "#E5E7EB",
-                borderRadius: 10,
-                overflow: "hidden",
-              }}
+          <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: R.md, overflow: "hidden", marginBottom: S.lg }}>
+            <Picker 
+              selectedValue={selectedSpec} 
+              onValueChange={(v) => setSelectedSpec(String(v))}
+              style={{ color: C.ink, backgroundColor: C.surface }}
+              dropdownIconColor={C.ink}
             >
-              <Picker
-                selectedValue={selectedSpec}
-                onValueChange={(v) => setSelectedSpec(String(v))}
-              >
-                <Picker.Item label="All specialties" value="" />
-                {specializations.map((s) => (
-                  <Picker.Item key={s} label={s} value={s} />
-                ))}
-              </Picker>
-            </View>
-          </>
+              <Picker.Item label="All specialties" value="" color={C.ink} />
+              {specializations.map((s) => <Picker.Item key={s} label={s} value={s} color={C.ink} />)}
+            </Picker>
+          </View>
         )}
-      </View>
 
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16 }}>
-        {loading && <ActivityIndicator style={{ marginTop: 20 }} />}
+        {loading && <ActivityIndicator color={C.primary} style={{ marginTop: S.lg }} />}
 
         {!loading && tab === "clinic" && clinics.length === 0 && (
-          <Text style={{ color: "#6B7280", textAlign: "center", marginTop: 20 }}>
-            No clinics found.
-          </Text>
+          <EmptyState icon="business-outline" title="No clinics found" description="Try a different name or area." />
         )}
-
-        {!loading &&
-          tab === "clinic" &&
-          clinics.map((c) => (
-            <Pressable
-              key={c.id}
-              onPress={() => onSelectClinic(c.id)}
-              style={{ backgroundColor: "white", padding: 16, borderRadius: 12, marginBottom: 10 }}
-            >
-              <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                <Text style={{ fontWeight: "700", fontSize: 16 }}>{c.name}</Text>
-                {c.waitingCount > 0 && (
-                  <View style={{ backgroundColor: "#FEF3C7", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 }}>
-                    <Text style={{ color: "#92400E", fontSize: 11, fontWeight: "600" }}>
-                      {c.waitingCount} waiting
-                    </Text>
-                  </View>
-                )}
+        {!loading && tab === "clinic" && clinics.map((c) => (
+          <Pressable key={c.id} onPress={() => onSelectClinic(c.id)} style={{ marginBottom: S.sm }}>
+            <Card>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: S.sm }}>
+                <Text style={[T.bodyStrong, { flex: 1 }]}>{c.name}</Text>
+                {c.waitingCount > 0 && <Badge label={`${c.waitingCount} waiting`} variant="warning" dot />}
               </View>
-              <Text style={{ color: "#6B7280", fontSize: 13, marginTop: 4 }}>{c.address}</Text>
-              <Pressable onPress={() => onViewClinic(c.id)} style={{ marginTop: 8 }}>
-                <Text style={{ color: "#2563EB", fontSize: 12, fontWeight: "600" }}>
-                  View details →
-                </Text>
+              <Text style={[T.caption, { marginTop: 4 }]}>{c.address}</Text>
+              <Pressable onPress={() => onViewClinic(c.id)} style={{ marginTop: S.sm }}>
+                <Text style={[T.captionStrong, { color: C.primary }]}>View details</Text>
               </Pressable>
-            </Pressable>
-          ))}
+            </Card>
+          </Pressable>
+        ))}
 
         {!loading && tab === "doctor" && doctors.length === 0 && (
-          <Text style={{ color: "#6B7280", textAlign: "center", marginTop: 20 }}>
-            No doctors found.
-          </Text>
+          <EmptyState icon="medkit-outline" title="No doctors found" description="Try a different name or specialty." />
         )}
-
-        {!loading &&
-          tab === "doctor" &&
-          doctors.map((d) => (
-            <Pressable
-              key={d.id}
-              onPress={() => onSelectDoctor(d.id)}
-              style={{ backgroundColor: "white", padding: 16, borderRadius: 12, marginBottom: 10 }}
-            >
-              <Text style={{ fontWeight: "700", fontSize: 16 }}>{d.name}</Text>
-              <Text style={{ color: "#2563EB", fontSize: 12, fontWeight: "600", marginTop: 2 }}>
-                {d.specialization || "General"}
-              </Text>
-              <Text style={{ color: "#6B7280", fontSize: 12, marginTop: 4 }}>
-                {d.clinicName}
-              </Text>
-            </Pressable>
-          ))}
+        {!loading && tab === "doctor" && doctors.map((d) => (
+          <Pressable key={d.id} onPress={() => onSelectDoctor(d.id)} style={{ marginBottom: S.sm }}>
+            <Card>
+              <Text style={T.bodyStrong}>{d.name}</Text>
+              <Text style={[T.captionStrong, { color: C.primary, marginTop: 2 }]}>{d.specialization || "General"}</Text>
+              <Text style={[T.caption, { marginTop: 4 }]}>{d.clinicName}</Text>
+            </Card>
+          </Pressable>
+        ))}
       </ScrollView>
-    </View>
+    </Screen>
   );
 }

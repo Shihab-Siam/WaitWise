@@ -1,36 +1,26 @@
 import { useCallback, useEffect, useState } from "react";
-import {
-  View, Text, TextInput, Pressable, ScrollView, ActivityIndicator,
-  Alert, RefreshControl,
-} from "react-native";
-import { api } from "../api/client";
-import {
-  listAnnouncements, createAnnouncement, deleteAnnouncement, listClinics,
-  Announcement,
-} from "../api/announcements";
+import { View, Text, TextInput, Pressable, ScrollView, ActivityIndicator, Alert, RefreshControl } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
+import { Screen, Header, Card, Button, Badge, Section, ThemeToggle } from "../components/ui";
+import { listAnnouncements, createAnnouncement, deleteAnnouncement, listClinics, Announcement } from "../api/announcements";
+import { S, R } from "../theme";
+import { useTheme } from "../ThemeProvider";
 
-const SEVERITIES: ("INFO" | "WARNING" | "CRITICAL")[] = ["INFO", "WARNING", "CRITICAL"];
-
+const SEVERITIES = ["INFO", "WARNING", "CRITICAL"] as const;
 const DURATIONS = [
-  { label: "15m", minutes: 15 },
-  { label: "1h", minutes: 60 },
-  { label: "2h", minutes: 120 },
-  { label: "All day", minutes: 720 },
+  { label: "15m", minutes: 15 }, { label: "1h", minutes: 60 },
+  { label: "2h", minutes: 120 }, { label: "All day", minutes: 720 },
 ];
 
-function severityStyle(s: string) {
-  switch (s) {
-    case "CRITICAL": return { bg: "#FEE2E2", fg: "#991B1B", dot: "🔴" };
-    case "WARNING":  return { bg: "#FEF3C7", fg: "#92400E", dot: "🟡" };
-    default:         return { bg: "#DBEAFE", fg: "#1E40AF", dot: "🔵" };
-  }
+function sevMeta(s: string) {
+  if (s === "CRITICAL") return { label: "Critical", variant: "danger" as const, tint: "dangerTint" as const, border: "danger" as const };
+  if (s === "WARNING")  return { label: "Warning",  variant: "warning" as const, tint: "warningTint" as const, border: "warning" as const };
+  return { label: "Info", variant: "primary" as const, tint: "primaryTint" as const, border: "primary" as const };
 }
 
-export default function StaffAnnouncementsScreen({
-  onBack,
-}: {
-  onBack: () => void;
-}) {
+export default function StaffAnnouncementsScreen({ onBack }: { onBack: () => void }) {
+  const { C, T } = useTheme();
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [clinics, setClinics] = useState<{ id: number; name: string }[]>([]);
   const [selectedClinic, setSelectedClinic] = useState<number | null>(null);
@@ -40,281 +30,137 @@ export default function StaffAnnouncementsScreen({
   const [loading, setLoading] = useState(true);
   const [posting, setPosting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const insets = useSafeAreaInsets();
 
   const load = useCallback(async () => {
     try {
-      const [ann, clin] = await Promise.all([
-        listAnnouncements(),
-        listClinics(),
-      ]);
-      setAnnouncements(ann);
-      setClinics(clin);
-      if (!selectedClinic && clin.length > 0) setSelectedClinic(clin[0].id);
-    } catch (err: any) {
-      console.log("load err", err?.response?.data || err.message);
-    } finally {
-      setLoading(false);
-    }
+      const [ann, clin] = await Promise.all([listAnnouncements(), listClinics()]);
+      setAnnouncements(ann); setClinics(clin);
+      if (!selectedClinic && clin.length) setSelectedClinic(clin[0].id);
+    } catch {} finally { setLoading(false); }
   }, [selectedClinic]);
 
   useEffect(() => { load(); }, [load]);
-
-  // Auto-refresh every 10s
-  useEffect(() => {
-    const t = setInterval(load, 10000);
-    return () => clearInterval(t);
-  }, [load]);
-
-  async function refresh() {
-    setRefreshing(true);
-    await load();
-    setRefreshing(false);
-  }
+  useEffect(() => { const t = setInterval(load, 10000); return () => clearInterval(t); }, [load]);
+  async function refresh() { setRefreshing(true); await load(); setRefreshing(false); }
 
   async function post() {
-    if (!message.trim() || !selectedClinic) {
-      Alert.alert("Missing info", "Please pick a clinic and type a message.");
-      return;
-    }
+    if (!message.trim() || !selectedClinic) return Alert.alert("Missing info", "Pick a clinic and type a message.");
     setPosting(true);
-    try {
-      await createAnnouncement({
-        clinicId: selectedClinic,
-        message: message.trim(),
-        severity,
-        activeMinutes: duration,
-      });
-      setMessage("");
-      await load();
-    } catch (err: any) {
-      Alert.alert("Failed", err?.response?.data?.error || err.message);
-    } finally {
-      setPosting(false);
-    }
+    try { await createAnnouncement({ clinicId: selectedClinic, message: message.trim(), severity, activeMinutes: duration }); setMessage(""); await load(); }
+    catch (err: any) { Alert.alert("Failed", err?.response?.data?.error || err.message); }
+    finally { setPosting(false); }
   }
 
-  async function remove(id: number) {
-    Alert.alert("Delete this announcement?", "It disappears from all patient phones.", [
+  function remove(id: number) {
+    Alert.alert("Delete announcement?", "It disappears from all patient phones.", [
       { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: async () => {
-          try {
-            await deleteAnnouncement(id);
-            await load();
-          } catch (err: any) {
-            Alert.alert("Failed", err?.response?.data?.error || err.message);
-          }
-        },
-      },
+      { text: "Delete", style: "destructive", onPress: async () => {
+        try { await deleteAnnouncement(id); await load(); }
+        catch (err: any) { Alert.alert("Failed", err?.response?.data?.error || err.message); }
+      } },
     ]);
   }
 
-  if (loading) {
-    return <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}><ActivityIndicator /></View>;
-  }
+  if (loading) return <Screen><Header title="Announcements" onBack={onBack} /><ActivityIndicator color={C.primary} style={{ marginTop: S.xxxl }} /></Screen>;
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: "#F9FAFB" }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
-    >
-      <View style={{ padding: 16, paddingTop: 50, backgroundColor: "#2563EB" }}>
-        <Pressable onPress={onBack}>
-          <Text style={{ color: "white", fontWeight: "600" }}>← Back</Text>
-        </Pressable>
-        <Text style={{ color: "white", fontSize: 22, fontWeight: "700", marginTop: 8 }}>
-          📢 Announcements
-        </Text>
-        <Text style={{ color: "#DBEAFE", fontSize: 12, marginTop: 2 }}>
-          Message every patient in a clinic
-        </Text>
-      </View>
+    <Screen>
+      <Header title="Announcements" subtitle="Message every patient in a clinic" onBack={onBack} right={<ThemeToggle />} />
+      <ScrollView contentContainerStyle={{ padding: S.lg, paddingBottom: insets.bottom + S.xxl }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={C.primary} />}>
 
-      <View style={{ padding: 16 }}>
-        {/* Compose card */}
-        <View style={{ backgroundColor: "white", padding: 16, borderRadius: 12, marginBottom: 20 }}>
-          <Text style={{ fontSize: 12, color: "#6B7280", textTransform: "uppercase", marginBottom: 6 }}>
-            Clinic
-          </Text>
-
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }}>
-            {clinics.map((c) => (
-              <Pressable
-                key={c.id}
-                onPress={() => setSelectedClinic(c.id)}
-                style={{
-                  paddingHorizontal: 12,
-                  paddingVertical: 8,
-                  borderRadius: 20,
-                  backgroundColor: c.id === selectedClinic ? "#2563EB" : "#F3F4F6",
-                  marginRight: 8,
-                }}
-              >
-                <Text style={{
-                  color: c.id === selectedClinic ? "white" : "#374151",
-                  fontSize: 12,
-                  fontWeight: "600",
+        <Card style={{ marginBottom: S.xl }}>
+          <Section title="Clinic" />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: S.lg }}>
+            {clinics.map((c) => {
+              const active = c.id === selectedClinic;
+              return (
+                <Pressable key={c.id} onPress={() => setSelectedClinic(c.id)} style={{
+                  paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, marginRight: S.sm,
+                  backgroundColor: active ? C.primary : C.surfaceMuted,
                 }}>
-                  {c.name.length > 24 ? c.name.slice(0, 24) + "…" : c.name}
-                </Text>
-              </Pressable>
-            ))}
+                  <Text style={{ color: active ? C.white : C.ink, fontSize: 12, fontWeight: "600" }}>
+                    {c.name.length > 22 ? c.name.slice(0, 22) + "…" : c.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </ScrollView>
 
-          <Text style={{ fontSize: 12, color: "#6B7280", textTransform: "uppercase", marginBottom: 6 }}>
-            Message
-          </Text>
+          <Section title="Message" />
           <TextInput
-            value={message}
-            onChangeText={setMessage}
+            value={message} onChangeText={setMessage}
             placeholder="e.g. Dr. Rahman will be 30 min late today"
-            placeholderTextColor="#9CA3AF"
-            multiline
-            maxLength={280}
-            style={{
-              backgroundColor: "#F9FAFB",
-              padding: 12,
-              borderRadius: 8,
-              borderWidth: 1,
-              borderColor: "#E5E7EB",
-              minHeight: 70,
-              textAlignVertical: "top",
-              marginBottom: 16,
-            }}
+            placeholderTextColor={C.ink3} multiline maxLength={280}
+            style={{ backgroundColor: C.surfaceMuted, padding: S.md, borderRadius: R.md, minHeight: 80, textAlignVertical: "top", color: C.ink, fontSize: 15, marginBottom: S.lg }}
           />
 
-          <Text style={{ fontSize: 12, color: "#6B7280", textTransform: "uppercase", marginBottom: 6 }}>
-            Severity
-          </Text>
-          <View style={{ flexDirection: "row", gap: 8, marginBottom: 16 }}>
+          <Section title="Severity" />
+          <View style={{ flexDirection: "row", gap: S.sm, marginBottom: S.lg }}>
             {SEVERITIES.map((s) => {
-              const st = severityStyle(s);
-              const selected = severity === s;
+              const active = severity === s;
               return (
-                <Pressable
-                  key={s}
-                  onPress={() => setSeverity(s)}
-                  style={{
-                    flex: 1,
-                    paddingVertical: 10,
-                    borderRadius: 8,
-                    alignItems: "center",
-                    backgroundColor: selected ? st.bg : "#F3F4F6",
-                    borderWidth: selected ? 2 : 0,
-                    borderColor: selected ? st.fg : "transparent",
-                  }}
-                >
-                  <Text style={{
-                    color: selected ? st.fg : "#6B7280",
-                    fontWeight: "700",
-                    fontSize: 12,
-                  }}>
-                    {st.dot} {s}
-                  </Text>
+                <Pressable key={s} onPress={() => setSeverity(s)} style={{
+                  flex: 1, paddingVertical: 10, borderRadius: R.md, alignItems: "center",
+                  backgroundColor: active ? C.primaryTint : C.surfaceMuted,
+                  borderWidth: 1, borderColor: active ? C.primary : C.border,
+                }}>
+                  <Text style={{ color: active ? C.primaryText : C.ink2, fontWeight: "700", fontSize: 12 }}>{s}</Text>
                 </Pressable>
               );
             })}
           </View>
 
-          <Text style={{ fontSize: 12, color: "#6B7280", textTransform: "uppercase", marginBottom: 6 }}>
-            Active for
-          </Text>
-          <View style={{ flexDirection: "row", gap: 8, marginBottom: 16 }}>
-            {DURATIONS.map((d) => (
-              <Pressable
-                key={d.minutes}
-                onPress={() => setDuration(d.minutes)}
-                style={{
-                  flex: 1,
-                  paddingVertical: 10,
-                  borderRadius: 8,
-                  alignItems: "center",
-                  backgroundColor: duration === d.minutes ? "#DBEAFE" : "#F3F4F6",
-                  borderWidth: duration === d.minutes ? 2 : 0,
-                  borderColor: duration === d.minutes ? "#2563EB" : "transparent",
-                }}
-              >
-                <Text style={{
-                  color: duration === d.minutes ? "#1E40AF" : "#6B7280",
-                  fontWeight: "600",
-                  fontSize: 12,
+          <Section title="Active for" />
+          <View style={{ flexDirection: "row", gap: S.sm, marginBottom: S.lg }}>
+            {DURATIONS.map((d) => {
+              const active = duration === d.minutes;
+              return (
+                <Pressable key={d.minutes} onPress={() => setDuration(d.minutes)} style={{
+                  flex: 1, paddingVertical: 10, borderRadius: R.md, alignItems: "center",
+                  backgroundColor: active ? C.primaryTint : C.surfaceMuted,
+                  borderWidth: 1, borderColor: active ? C.primary : C.border,
                 }}>
-                  {d.label}
-                </Text>
-              </Pressable>
-            ))}
+                  <Text style={{ color: active ? C.primaryText : C.ink2, fontWeight: "600", fontSize: 12 }}>{d.label}</Text>
+                </Pressable>
+              );
+            })}
           </View>
 
-          <Pressable
-            onPress={post}
-            disabled={posting || !message.trim()}
-            style={{
-              backgroundColor: posting || !message.trim() ? "#93C5FD" : "#2563EB",
-              padding: 14,
-              borderRadius: 10,
-              alignItems: "center",
-            }}
-          >
-            {posting ? (
-              <ActivityIndicator color="white" />
-            ) : (
-              <Text style={{ color: "white", fontWeight: "700" }}>
-                📢 Broadcast to Patients
-              </Text>
-            )}
-          </Pressable>
-        </View>
+          <Button title="Broadcast to patients" icon="megaphone-outline" onPress={post} loading={posting} disabled={!message.trim()} />
+        </Card>
 
-        {/* Active list */}
-        <Text style={{ fontSize: 16, fontWeight: "700", marginBottom: 8 }}>
-          Active ({announcements.length})
-        </Text>
-
-        {announcements.length === 0 && (
-          <Text style={{ color: "#6B7280", marginBottom: 16 }}>
-            No active announcements.
-          </Text>
-        )}
-
-        {announcements.map((a) => {
-          const st = severityStyle(a.severity);
+        <Section title={`Active · ${announcements.length}`} />
+        {announcements.length === 0 ? (
+          <Text style={[T.caption, { textAlign: "center", marginTop: S.lg }]}>No active announcements.</Text>
+        ) : announcements.map((a) => {
+          const st = sevMeta(a.severity);
           return (
             <View
               key={a.id}
               style={{
-                backgroundColor: "white",
-                padding: 14,
-                borderRadius: 10,
-                marginBottom: 10,
-                borderLeftWidth: 4,
-                borderLeftColor: st.fg,
+                backgroundColor: C[st.tint],
+                borderColor: C[st.border],
+                borderWidth: 1,
+                borderRadius: R.lg,
+                padding: S.lg,
+                marginBottom: S.sm,
               }}
             >
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                <View style={{ backgroundColor: st.bg, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>
-                  <Text style={{ color: st.fg, fontSize: 11, fontWeight: "700" }}>
-                    {st.dot} {a.severity}
-                  </Text>
-                </View>
-                <Pressable onPress={() => remove(a.id)}>
-                  <Text style={{ color: "#DC2626", fontSize: 12, fontWeight: "600" }}>
-                    Delete
-                  </Text>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: S.sm }}>
+                <Badge label={st.label} variant={st.variant} dot />
+                <Pressable onPress={() => remove(a.id)} hitSlop={8}>
+                  <Ionicons name="trash-outline" size={16} color={C[st.border]} />
                 </Pressable>
               </View>
-
-              <Text style={{ fontSize: 14, color: "#111827", marginBottom: 6 }}>
-                {a.message}
-              </Text>
-              <Text style={{ fontSize: 11, color: "#9CA3AF" }}>
+              <Text style={[T.body, { color: C.ink }]}>{a.message}</Text>
+              <Text style={[T.caption, { fontSize: 11, marginTop: 6, color: C.ink2 }]}>
                 {a.clinicName} · {a.authorName}
               </Text>
             </View>
           );
         })}
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </Screen>
   );
 }

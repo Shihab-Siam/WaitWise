@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { ThemeProvider } from "./src/ThemeProvider";
 
 import NotificationListener from "./src/components/common/NotificationListener";
 import LoginScreen from "./src/screens/LoginScreen";
@@ -49,6 +50,7 @@ export default function App() {
   const isStaff = role === "STAFF" || role === "ADMIN";
 
   return (
+   <ThemeProvider>
     <SafeAreaProvider>
       <NavigationContainer>
         <Stack.Navigator screenOptions={{ headerShown: false }}>
@@ -249,5 +251,6 @@ export default function App() {
         <NotificationListener />
       </NavigationContainer>
     </SafeAreaProvider>
+   </ThemeProvider>
   );
 }

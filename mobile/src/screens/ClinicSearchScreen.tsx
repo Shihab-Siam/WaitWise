@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
-import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
+import { View, Text, Pressable, ScrollView, ActivityIndicator, Modal, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Picker } from "@react-native-picker/picker";
 import { Ionicons } from "@expo/vector-icons";
 import { Screen, Header, Card, Input, EmptyState, Badge } from "../components/ui";
+import { useTheme } from "../ThemeProvider";
 import { api } from "../api/client";
 import { S, R } from "../theme";
-import { useTheme } from "../ThemeProvider";
 
 type Tab = "clinic" | "doctor";
 
@@ -24,6 +23,9 @@ export default function ClinicSearchScreen({
   const [specializations, setSpecializations] = useState<string[]>([]);
   const [selectedSpec, setSelectedSpec] = useState<string>("");
   const [loading, setLoading] = useState(false);
+  
+  // State for our custom dropdown
+  const [showSpecPicker, setShowSpecPicker] = useState(false);
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
@@ -59,7 +61,7 @@ export default function ClinicSearchScreen({
               flex: 1, paddingVertical: S.md, alignItems: "center",
               borderBottomWidth: 2, borderBottomColor: tab === t ? C.primary : "transparent",
             }}>
-              <Text style={{ fontWeight: "600", color: tab === t ? C.primary : C.ink2, fontSize: 14 }}>
+              <Text style={{ fontWeight: "600", color: tab === t ? C.primaryText : C.ink2, fontSize: 14 }}>
                 By {t}
               </Text>
             </Pressable>
@@ -71,10 +73,10 @@ export default function ClinicSearchScreen({
         <View style={{ marginBottom: S.md }}>
           <Pressable onPress={onOpenMap} style={{
             flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 8,
-            backgroundColor: C.primaryBg, padding: 12, borderRadius: R.md,
+            backgroundColor: C.primaryTint, padding: 12, borderRadius: R.md,
           }}>
-            <Ionicons name="map-outline" size={18} color={C.primary} />
-            <Text style={{ color: C.primary, fontWeight: "600" }}>Show on map</Text>
+            <Ionicons name="map-outline" size={18} color={C.primaryText} />
+            <Text style={{ color: C.primaryText, fontWeight: "600" }}>Show on map</Text>
           </Pressable>
         </View>
 
@@ -84,18 +86,22 @@ export default function ClinicSearchScreen({
           placeholder={tab === "clinic" ? "Search clinic or area…" : "Search doctor name…"}
         />
 
+        {/* CUSTOM DROP-DOWN TRIGGER */}
         {tab === "doctor" && specializations.length > 0 && (
-          <View style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: R.md, overflow: "hidden", marginBottom: S.lg }}>
-            <Picker 
-              selectedValue={selectedSpec} 
-              onValueChange={(v) => setSelectedSpec(String(v))}
-              style={{ color: C.ink, backgroundColor: C.surface }}
-              dropdownIconColor={C.ink}
-            >
-              <Picker.Item label="All specialties" value="" color={C.ink} />
-              {specializations.map((s) => <Picker.Item key={s} label={s} value={s} color={C.ink} />)}
-            </Picker>
-          </View>
+          <Pressable 
+            onPress={() => setShowSpecPicker(true)}
+            style={{
+              flexDirection: "row", justifyContent: "space-between", alignItems: "center",
+              backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
+              borderRadius: R.md, paddingHorizontal: S.lg, paddingVertical: 14,
+              marginBottom: S.lg,
+            }}
+          >
+            <Text style={{ color: selectedSpec ? C.ink : C.ink3, fontSize: 15 }}>
+              {selectedSpec || "All specialties"}
+            </Text>
+            <Ionicons name="chevron-down" size={20} color={C.ink2} />
+          </Pressable>
         )}
 
         {loading && <ActivityIndicator color={C.primary} style={{ marginTop: S.lg }} />}
@@ -112,7 +118,7 @@ export default function ClinicSearchScreen({
               </View>
               <Text style={[T.caption, { marginTop: 4 }]}>{c.address}</Text>
               <Pressable onPress={() => onViewClinic(c.id)} style={{ marginTop: S.sm }}>
-                <Text style={[T.captionStrong, { color: C.primary }]}>View details</Text>
+                <Text style={[T.captionStrong, { color: C.primaryText }]}>View details</Text>
               </Pressable>
             </Card>
           </Pressable>
@@ -125,12 +131,55 @@ export default function ClinicSearchScreen({
           <Pressable key={d.id} onPress={() => onSelectDoctor(d.id)} style={{ marginBottom: S.sm }}>
             <Card>
               <Text style={T.bodyStrong}>{d.name}</Text>
-              <Text style={[T.captionStrong, { color: C.primary, marginTop: 2 }]}>{d.specialization || "General"}</Text>
+              <Text style={[T.captionStrong, { color: C.primaryText, marginTop: 2 }]}>{d.specialization || "General"}</Text>
               <Text style={[T.caption, { marginTop: 4 }]}>{d.clinicName}</Text>
             </Card>
           </Pressable>
         ))}
       </ScrollView>
+
+      {/* CUSTOM DROP-DOWN MODAL */}
+      <Modal visible={showSpecPicker} transparent animationType="slide">
+        <Pressable style={{ flex: 1, backgroundColor: C.overlay }} onPress={() => setShowSpecPicker(false)}>
+          <View style={{ flex: 1, justifyContent: "flex-end" }}>
+            <Pressable 
+              style={{ 
+                backgroundColor: C.surface, 
+                borderTopLeftRadius: R.xl, 
+                borderTopRightRadius: R.xl,
+                maxHeight: "70%",
+                paddingBottom: insets.bottom + S.lg,
+              }} 
+              onPress={(e) => e.stopPropagation()} // Prevent closing when tapping inside
+            >
+              <View style={{ padding: S.lg, borderBottomWidth: 1, borderBottomColor: C.border }}>
+                <Text style={[T.h3, { textAlign: "center" }]}>Select Specialty</Text>
+              </View>
+              <ScrollView>
+                <Pressable
+                  onPress={() => { setSelectedSpec(""); setShowSpecPicker(false); }}
+                  style={{ padding: S.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border, backgroundColor: selectedSpec === "" ? C.primaryTint : "transparent" }}
+                >
+                  <Text style={{ color: selectedSpec === "" ? C.primaryText : C.ink, fontSize: 16, fontWeight: selectedSpec === "" ? "600" : "400" }}>
+                    All specialties
+                  </Text>
+                </Pressable>
+                {specializations.map((s) => (
+                  <Pressable
+                    key={s}
+                    onPress={() => { setSelectedSpec(s); setShowSpecPicker(false); }}
+                    style={{ padding: S.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border, backgroundColor: selectedSpec === s ? C.primaryTint : "transparent" }}
+                  >
+                    <Text style={{ color: selectedSpec === s ? C.primaryText : C.ink, fontSize: 16, fontWeight: selectedSpec === s ? "600" : "400" }}>
+                      {s}
+                    </Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
     </Screen>
   );
 }

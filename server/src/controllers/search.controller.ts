@@ -4,6 +4,9 @@ import { db } from "../prisma/db.ts";
 export async function searchClinics(req: Request, res: Response, next: NextFunction) {
   try {
     const q = String(req.query.q || "").trim().toLowerCase();
+    const page = Number(req.query.page) || 1;
+    const limit = Number(req.query.limit) || 10;
+    
     const all = await db.orm.public.Clinic.all();
     const filtered = q
       ? all.filter(
@@ -13,8 +16,17 @@ export async function searchClinics(req: Request, res: Response, next: NextFunct
         )
       : all;
 
+    // 1. Calculate pagination math FIRST
+    const total = filtered.length;
+    const totalPages = Math.ceil(total / limit);
+    const skip = (page - 1) * limit;
+    
+    // 2. Slice the array to get ONLY the clinics for this page
+    const pagedClinics = filtered.slice(skip, skip + limit);
+
+    // 3. Only calculate waiting counts for the 10 clinics on this page
     const data = await Promise.all(
-      filtered.map(async (c) => {
+      pagedClinics.map(async (c) => {
         const appts = await db.orm.public.Appointment
           .where({ clinicId: c.id })
           .all();
@@ -34,8 +46,9 @@ export async function searchClinics(req: Request, res: Response, next: NextFunct
         };
       })
     );
-
-    res.json({ data });
+    
+    // 4. Return the mapped data
+    res.json({ data, total, page, limit, totalPages });
   } catch (err) {
     next(err);
   }
@@ -45,6 +58,8 @@ export async function searchDoctors(req: Request, res: Response, next: NextFunct
   try {
     const q = String(req.query.q || "").trim().toLowerCase();
     const spec = String(req.query.specialization || "").trim();
+    const page = Number(req.query.page) || 1;
+    const limit = Number(req.query.limit) || 10;
 
     const all = await db.orm.public.Doctor.all();
     const filtered = all.filter((d) => {
@@ -55,10 +70,18 @@ export async function searchDoctors(req: Request, res: Response, next: NextFunct
       return matchesText && matchesSpec;
     });
 
+    // 1. Calculate pagination math
+    const total = filtered.length;
+    const totalPages = Math.ceil(total / limit);
+    const skip = (page - 1) * limit;
+    
+    // 2. Slice to get only this page's doctors
+    const pagedDoctors = filtered.slice(skip, skip + limit);
+
     const clinics = await db.orm.public.Clinic.all();
     const clinicMap = new Map(clinics.map((c) => [c.id, c]));
 
-    const data = filtered.map((d) => {
+    const data = pagedDoctors.map((d) => {
       const clinic = clinicMap.get(d.clinicId);
       return {
         id: d.id,
@@ -74,7 +97,7 @@ export async function searchDoctors(req: Request, res: Response, next: NextFunct
       };
     });
 
-    res.json({ data });
+    res.json({ data, total, page, limit, totalPages });
   } catch (err) {
     next(err);
   }

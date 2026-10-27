@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { View, Text, Pressable, ScrollView, ActivityIndicator, RefreshControl, Modal, TextInput, Alert, KeyboardAvoidingView, Platform } from "react-native";
+import { View, Text, Pressable, ScrollView, ActivityIndicator, RefreshControl, Modal, TextInput, Alert, KeyboardAvoidingView, Platform, Linking } from "react-native"; // <-- Added Linking
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { Screen, Header, Card, Button, Badge, Section, LoadingScreen } from "../components/ui";
@@ -69,12 +69,26 @@ export default function StaffHomeScreen({ onLogout, onOpenAnnouncements }: { onL
   const skipToken = (id: number) => doctorId && post(`/api/staff/queue/skip?doctorId=${doctorId}`, { appointmentId: id });
   const reissueToken = (id: number) => post("/api/staff/reissue-token", { doctorId, appointmentId: id });
   const callSpecific = (n: number) => doctorId && post("/api/staff/call-specific", { doctorId, tokenNumber: n });
-  async function submitWalkIn() { if (!walkInName.trim() || !doctorId) return; await post("/api/staff/walk-in", { doctorId, patientName: walkInName.trim() }); setWalkInModal(false); setWalkInName(""); }
+  
+  async function submitWalkIn() { 
+    if (!walkInName.trim() || !doctorId) return; 
+    await post("/api/staff/walk-in", { doctorId, patientName: walkInName.trim() }); 
+    setWalkInModal(false); 
+    setWalkInName(""); 
+  }
+  
   async function submitDelay() {
     const mins = Number(delayMins); if (!mins || !doctorId || !queue?.tokens?.length) return;
     const t = queue.tokens.find((x) => x.liveStatus === "SERVING") ?? queue.tokens.find((x) => ["WAITING", "BOOKED"].includes(x.liveStatus)) ?? queue.tokens[0];
     await post("/api/staff/report-delay", { appointmentId: t.appointmentId, delayMinutes: mins, reason: "Doctor running late" });
     setDelayModal(false);
+  }
+
+  // NEW: Handle opening the PDF report
+  function openReport() {
+    if (!doctorId) return;
+    const url = `${process.env.EXPO_PUBLIC_API_URL}/api/staff/report?doctorId=${doctorId}`;
+    Linking.openURL(url).catch(() => Alert.alert("Error", "Could not open the report. Please try again."));
   }
 
   if (loading) return <LoadingScreen />;
@@ -124,7 +138,10 @@ export default function StaffHomeScreen({ onLogout, onOpenAnnouncements }: { onL
         </View>
 
         <Button title="Add walk-in patient" icon="person-add-outline" variant="secondary" onPress={() => setWalkInModal(true)} style={{ marginBottom: S.sm }} />
-        <Button title="Manage announcements" icon="megaphone-outline" variant="secondary" onPress={onOpenAnnouncements} style={{ marginBottom: S.xl }} />
+        <Button title="Manage announcements" icon="megaphone-outline" variant="secondary" onPress={onOpenAnnouncements} style={{ marginBottom: S.sm }} />
+        
+        {/* NEW PDF REPORT BUTTON */}
+        <Button title="Download daily report" icon="document-text-outline" variant="secondary" onPress={openReport} style={{ marginBottom: S.xl }} />
 
         <Section title={`Today's queue · ${queue?.tokens.length ?? 0}`} />
         {queue?.tokens.map((t) => {
@@ -136,12 +153,12 @@ export default function StaffHomeScreen({ onLogout, onOpenAnnouncements }: { onL
             <Card key={t.appointmentId} style={{
               marginBottom: S.sm,
               borderColor: isServing ? C.primary : C.border, borderWidth: isServing ? 1.5 : 1,
-              backgroundColor: isServing ? C.primaryBg : C.surface, opacity: isDone ? 0.55 : 1,
+              backgroundColor: isServing ? C.primaryTint : C.surface, opacity: isDone ? 0.55 : 1,
             }}>
               <Pressable onPress={() => callSpecific(t.tokenNumber)}>
                 <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                   <View style={{ flex: 1 }}>
-                    <Text style={[T.h3, { color: isServing ? C.primary : C.ink, fontVariant: ["tabular-nums"] }]}>#{t.tokenNumber}</Text>
+                    <Text style={[T.h3, { color: isServing ? C.primaryText : C.ink, fontVariant: ["tabular-nums"] }]}>#{t.tokenNumber}</Text>
                     <Text style={T.caption}>{t.patientName}</Text>
                   </View>
                   <Badge label={st.label} variant={st.variant} dot />
@@ -167,9 +184,7 @@ export default function StaffHomeScreen({ onLogout, onOpenAnnouncements }: { onL
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, justifyContent: "flex-end", backgroundColor: C.overlay }}>
           <View style={{ backgroundColor: C.surface, padding: S.xxl, paddingBottom: insets.bottom + S.xxl, borderTopLeftRadius: R.xl, borderTopRightRadius: R.xl }}>
             <Text style={[T.h2, { marginBottom: S.lg }]}>Add walk-in patient</Text>
-            <TextInput value={walkInName} onChangeText={setWalkInName} placeholder="Patient name" placeholderTextColor={C.ink3} style={{borderWidth: 1, borderColor: C.border, backgroundColor: C.surface,
-    borderRadius: R.md, paddingHorizontal: S.lg, paddingVertical: 14,
-    fontSize: 15, color: C.ink, marginBottom: S.lg,}} />
+            <TextInput value={walkInName} onChangeText={setWalkInName} placeholder="Patient name" placeholderTextColor={C.ink3} style={{ borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, borderRadius: R.md, paddingHorizontal: S.lg, paddingVertical: 14, fontSize: 15, color: C.ink, marginBottom: S.lg }} />
             <View style={{ flexDirection: "row", gap: S.sm }}>
               <Button title="Cancel" variant="secondary" onPress={() => setWalkInModal(false)} style={{ flex: 1 }} />
               <Button title="Add" onPress={submitWalkIn} style={{ flex: 1 }} />
@@ -182,9 +197,7 @@ export default function StaffHomeScreen({ onLogout, onOpenAnnouncements }: { onL
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, justifyContent: "flex-end", backgroundColor: C.overlay }}>
           <View style={{ backgroundColor: C.surface, padding: S.xxl, paddingBottom: insets.bottom + S.xxl, borderTopLeftRadius: R.xl, borderTopRightRadius: R.xl }}>
             <Text style={[T.h2, { marginBottom: S.lg }]}>Report doctor late</Text>
-            <TextInput value={delayMins} onChangeText={setDelayMins} keyboardType="numeric" style={{borderWidth: 1, borderColor: C.border, backgroundColor: C.surface,
-    borderRadius: R.md, paddingHorizontal: S.lg, paddingVertical: 14,
-    fontSize: 15, color: C.ink, marginBottom: S.lg,}} />
+            <TextInput value={delayMins} onChangeText={setDelayMins} keyboardType="numeric" style={{ borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, borderRadius: R.md, paddingHorizontal: S.lg, paddingVertical: 14, fontSize: 15, color: C.ink, marginBottom: S.lg }} />
             <View style={{ flexDirection: "row", gap: S.sm }}>
               <Button title="Cancel" variant="secondary" onPress={() => setDelayModal(false)} style={{ flex: 1 }} />
               <Button title="Report" onPress={submitDelay} style={{ flex: 1 }} />
@@ -195,4 +208,3 @@ export default function StaffHomeScreen({ onLogout, onOpenAnnouncements }: { onL
     </Screen>
   );
 }
-

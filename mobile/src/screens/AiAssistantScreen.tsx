@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { View, Text, TextInput, Pressable, ScrollView, ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet } from "react-native";
+import { View, Text, TextInput, Pressable, ScrollView, ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet, Keyboard } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MotiView } from "moti";
 import { Ionicons } from "@expo/vector-icons";
@@ -21,8 +21,20 @@ export default function AiAssistantScreen({
   ]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
+  const [isKeyboardVisible, setKeyboardVisible] = useState(false); // NEW
+  
   const scrollRef = useRef<ScrollView>(null);
   const insets = useSafeAreaInsets();
+
+  // Listen for keyboard to adjust bottom padding
+  useEffect(() => {
+    const showSub = Keyboard.addListener("keyboardDidShow", () => setKeyboardVisible(true));
+    const hideSub = Keyboard.addListener("keyboardDidHide", () => setKeyboardVisible(false));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   useEffect(() => { setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100); }, [messages.length, sending]);
 
@@ -46,7 +58,13 @@ export default function AiAssistantScreen({
   return (
     <Screen edges={["top"]}>
       <Header compact title="WaitWise Assistant" subtitle={`About ${doctorName}`} onBack={onBack} />
-      <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      
+      {/* CHANGED: behavior="height" for Android */}
+      <KeyboardAvoidingView 
+        style={{ flex: 1, backgroundColor: C.bg }} 
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
+      >
         <ScrollView
           ref={scrollRef}
           style={{ flex: 1 }}
@@ -113,13 +131,14 @@ export default function AiAssistantScreen({
           )}
         </ScrollView>
 
+        {/* CHANGED: Dynamic paddingBottom based on keyboard visibility */}
         <View style={{
           backgroundColor: C.surface,
           borderTopWidth: StyleSheet.hairlineWidth,
           borderTopColor: C.border,
           paddingHorizontal: S.lg,
           paddingTop: S.md,
-          paddingBottom: Math.max(insets.bottom, S.md),
+          paddingBottom: isKeyboardVisible ? S.md : Math.max(insets.bottom, S.md),
           flexDirection: "row",
           alignItems: "flex-end",
           gap: S.sm,

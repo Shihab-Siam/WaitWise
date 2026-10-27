@@ -235,27 +235,55 @@ export function Section({ title, action }: { title: string; action?: React.React
 }
 
 // ─── Input (pale-blue focus ring) ──────────────────────────
-export function Input({ label, error, style, ...props }: TextInputProps & { label?: string; error?: string; style?: any }) {
+// Inside src/components/ui/index.tsx
+
+export function Input({ label, error, style, secureTextEntry, ...props }: TextInputProps & { label?: string; error?: string; style?: any }) {
   const { C, T } = useTheme();
   const [focused, setFocused] = useState(false);
+  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
+
+  // If secureTextEntry is passed, we handle the toggle
+  const isPassword = secureTextEntry === true;
+  const actualSecureTextEntry = isPassword ? !isPasswordVisible : false;
+
   return (
     <View style={{ marginBottom: S.md }}>
       {label && <Text style={[T.captionStrong, { color: C.ink, marginBottom: 6 }]}>{label}</Text>}
-      <TextInput
-        {...props}
-        onFocus={(e) => { setFocused(true); props.onFocus?.(e); }}
-        onBlur={(e) => { setFocused(false); props.onBlur?.(e); }}
-        placeholderTextColor={C.ink3}
-        style={[{
-          borderWidth: 1,
-          borderColor: error ? C.danger : focused ? C.primary : C.border,
-          backgroundColor: focused ? C.primaryTint : C.surface,
-          borderRadius: R.md,
-          paddingHorizontal: S.lg,
-          paddingVertical: Platform.OS === "ios" ? 14 : 12,
-          fontSize: 15, color: C.ink,
-        }, style]}
-      />
+      
+      <View style={{ position: 'relative', justifyContent: 'center' }}>
+        <TextInput
+          {...props}
+          secureTextEntry={actualSecureTextEntry}
+          onFocus={(e) => { setFocused(true); props.onFocus?.(e); }}
+          onBlur={(e) => { setFocused(false); props.onBlur?.(e); }}
+          placeholderTextColor={C.ink3}
+          style={[{
+            borderWidth: 1,
+            borderColor: error ? C.danger : focused ? C.primary : C.border,
+            backgroundColor: focused ? C.primaryTint : C.surface,
+            borderRadius: R.md,
+            paddingHorizontal: S.lg,
+            paddingVertical: Platform.OS === "ios" ? 14 : 12,
+            paddingRight: isPassword ? 48 : S.lg, // Make room for the icon
+            fontSize: 15, color: C.ink,
+          }, style]}
+        />
+        
+        {isPassword && (
+          <Pressable
+            onPress={() => setIsPasswordVisible(!isPasswordVisible)}
+            hitSlop={8}
+            style={{ position: 'absolute', right: 12, padding: 4 }}
+          >
+            <Ionicons 
+              name={isPasswordVisible ? "eye-off-outline" : "eye-outline"} 
+              size={20} 
+              color={C.ink3} 
+            />
+          </Pressable>
+        )}
+      </View>
+
       {error && <Text style={[T.caption, { color: C.danger, marginTop: 4 }]}>{error}</Text>}
     </View>
   );
@@ -286,4 +314,71 @@ export function LoadingScreen() {
 
 export function Row({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
   return <View style={[{ flexDirection: "row", alignItems: "center" }, style]}>{children}</View>;
+}
+
+// ─── Pagination ─────────────────────────────────
+export function Pagination({ 
+  currentPage, 
+  totalPages, 
+  onPageChange 
+}: { 
+  currentPage: number; 
+  totalPages: number; 
+  onPageChange: (page: number) => void; 
+}) {
+  const { C, T } = useTheme();
+  
+  if (totalPages <= 1) return null;
+
+  return (
+    <View style={{ 
+      flexDirection: "row", 
+      alignItems: "center", 
+      justifyContent: "space-between", 
+      marginTop: S.md, 
+      paddingVertical: S.sm 
+    }}>
+      <Pressable
+        onPress={() => onPageChange(currentPage - 1)}
+        disabled={currentPage <= 1}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          paddingVertical: 8,
+          paddingHorizontal: 16,
+          borderRadius: R.md,
+          backgroundColor: currentPage <= 1 ? "transparent" : C.surface,
+          borderWidth: 1,
+          borderColor: currentPage <= 1 ? "transparent" : C.border,
+          opacity: currentPage <= 1 ? 0.3 : 1,
+        }}
+      >
+        <Ionicons name="chevron-back" size={16} color={C.ink} />
+        <Text style={[T.captionStrong, { marginLeft: 4 }]}>Prev</Text>
+      </Pressable>
+
+      <Text style={T.caption}>
+        Page <Text style={{ color: C.ink, fontWeight: "700" }}>{currentPage}</Text> of {totalPages}
+      </Text>
+
+      <Pressable
+        onPress={() => onPageChange(currentPage + 1)}
+        disabled={currentPage >= totalPages}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          paddingVertical: 8,
+          paddingHorizontal: 16,
+          borderRadius: R.md,
+          backgroundColor: currentPage >= totalPages ? "transparent" : C.surface,
+          borderWidth: 1,
+          borderColor: currentPage >= totalPages ? "transparent" : C.border,
+          opacity: currentPage >= totalPages ? 0.3 : 1,
+        }}
+      >
+        <Text style={[T.captionStrong, { marginRight: 4 }]}>Next</Text>
+        <Ionicons name="chevron-forward" size={16} color={C.ink} />
+      </Pressable>
+    </View>
+  );
 }

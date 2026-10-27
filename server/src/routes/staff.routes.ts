@@ -7,7 +7,7 @@ const router = Router();
 router.use(requireAuth, requireRole("STAFF", "ADMIN"));
 
 router.get("/me/assignments", staffController.myAssignments);
-
+router.get("/report", staffController.downloadReport);
 router.get("/queue", staffController.getQueue);
 router.get("/queue-v2", staffController.getQueueV2);
 router.post("/queue/call-next", staffController.callNext);

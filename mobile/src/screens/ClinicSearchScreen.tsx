@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react"; // Added useRef
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Modal, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { Screen, Header, Card, Input, EmptyState, Badge } from "../components/ui";
+import { Screen, Header, Card, Input, EmptyState, Badge, Pagination } from "../components/ui"; // Added Pagination
 import { useTheme } from "../ThemeProvider";
 import { api } from "../api/client";
 import { S, R } from "../theme";
@@ -24,9 +24,14 @@ export default function ClinicSearchScreen({
   const [selectedSpec, setSelectedSpec] = useState<string>("");
   const [loading, setLoading] = useState(false);
   
+  // Pagination State
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  
   // State for our custom dropdown
   const [showSpecPicker, setShowSpecPicker] = useState(false);
   const insets = useSafeAreaInsets();
+  const scrollRef = useRef<ScrollView>(null);
 
   useEffect(() => {
     (async () => {
@@ -34,22 +39,40 @@ export default function ClinicSearchScreen({
     })();
   }, []);
 
+  // Reset page to 1 whenever the search query or tab changes
+  useEffect(() => {
+    setPage(1);
+  }, [q, tab, selectedSpec]);
+
+  // Scroll to top when page changes
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+  }, [page]);
+
   useEffect(() => {
     const t = setTimeout(async () => {
       setLoading(true);
       try {
         if (tab === "clinic") {
-          const { data } = await api.get(`/api/search/clinics?q=${encodeURIComponent(q)}`);
+          // Added page & limit
+          const { data } = await api.get(`/api/search/clinics?q=${encodeURIComponent(q)}&page=${page}&limit=2`);
           setClinics(data.data || []);
+          setTotalPages(data.totalPages || 1); // Ensure your backend returns this!
         } else {
           const spec = selectedSpec ? `&specialization=${encodeURIComponent(selectedSpec)}` : "";
-          const { data } = await api.get(`/api/search/doctors?q=${encodeURIComponent(q)}${spec}`);
+          // Added page & limit
+          const { data } = await api.get(`/api/search/doctors?q=${encodeURIComponent(q)}${spec}&page=${page}&limit=5`);
           setDoctors(data.data || []);
+          setTotalPages(data.totalPages || 1); // Ensure your backend returns this!
         }
-      } catch {} finally { setLoading(false); }
+      } catch (err) {
+        console.log("Search failed", err);
+      } finally { 
+        setLoading(false); 
+      }
     }, 300);
     return () => clearTimeout(t);
-  }, [q, tab, selectedSpec]);
+  }, [q, tab, selectedSpec, page]); // Added page to dependencies
 
   return (
     <Screen>
@@ -69,7 +92,11 @@ export default function ClinicSearchScreen({
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: S.lg, paddingBottom: insets.bottom + S.xxl }} keyboardShouldPersistTaps="handled">
+      <ScrollView 
+        ref={scrollRef} 
+        contentContainerStyle={{ padding: S.lg, paddingBottom: insets.bottom + S.xxl }} 
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={{ marginBottom: S.md }}>
           <Pressable onPress={onOpenMap} style={{
             flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 8,
@@ -136,6 +163,16 @@ export default function ClinicSearchScreen({
             </Card>
           </Pressable>
         ))}
+
+        {/* THE PAGINATION COMPONENT */}
+        {!loading && (
+          <Pagination 
+            currentPage={page} 
+            totalPages={totalPages} 
+            onPageChange={setPage} 
+          />
+        )}
+
       </ScrollView>
 
       {/* CUSTOM DROP-DOWN MODAL */}
@@ -150,7 +187,7 @@ export default function ClinicSearchScreen({
                 maxHeight: "70%",
                 paddingBottom: insets.bottom + S.lg,
               }} 
-              onPress={(e) => e.stopPropagation()} // Prevent closing when tapping inside
+              onPress={(e) => e.stopPropagation()}
             >
               <View style={{ padding: S.lg, borderBottomWidth: 1, borderBottomColor: C.border }}>
                 <Text style={[T.h3, { textAlign: "center" }]}>Select Specialty</Text>

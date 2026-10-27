@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { View, Text, Pressable, ScrollView, Alert, Platform, ActivityIndicator } from "react-native";
+import { View, Text, Pressable, Alert, Platform, ActivityIndicator, Keyboard } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Ionicons } from "@expo/vector-icons";
+import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view"; // <-- IMPORTED
 import { Screen, Header, Button, Card, Section, Input, Avatar } from "../components/ui";
 import { useTheme } from "../ThemeProvider";
 import { api } from "../api/client";
@@ -51,7 +52,18 @@ export default function BookingScreen({
   const [showPicker, setShowPicker] = useState(false);
   const [loading, setLoading] = useState(true);
   const [booking, setBooking] = useState(false);
+  const [isKeyboardVisible, setKeyboardVisible] = useState(false);
+
   const insets = useSafeAreaInsets();
+
+  useEffect(() => {
+    const showSubscription = Keyboard.addListener("keyboardDidShow", () => setKeyboardVisible(true));
+    const hideSubscription = Keyboard.addListener("keyboardDidHide", () => setKeyboardVisible(false));
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -101,7 +113,6 @@ export default function BookingScreen({
     finally { setBooking(false); }
   }
 
-  // Generate the next 7 days for the horizontal scroller
   const next7Days = Array.from({ length: 7 }).map((_, i) => {
     const d = new Date();
     d.setDate(d.getDate() + i);
@@ -116,8 +127,14 @@ export default function BookingScreen({
     <Screen>
       <Header title="Confirm booking" subtitle="Pick a shift and time slot" onBack={onBack} />
       
-      {/* Added extra bottom padding so the sticky button doesn't cover the inputs */}
-      <ScrollView contentContainerStyle={{ padding: S.lg, paddingBottom: showStickyButton ? 120 : insets.bottom + S.xxl }} keyboardShouldPersistTaps="handled">
+      {/* REPLACED WITH KEYBOARD AWARE SCROLL VIEW */}
+      <KeyboardAwareScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ padding: S.lg, paddingBottom: showStickyButton ? 140 : insets.bottom + S.xxl }}
+        keyboardShouldPersistTaps="handled"
+        enableOnAndroid={true}
+        extraScrollHeight={150} 
+      >
         {clinic && (
           <Card style={{ marginBottom: S.lg }}>
             <Text style={T.micro}>Clinic</Text>
@@ -154,7 +171,6 @@ export default function BookingScreen({
           </>
         ) : (
           <>
-            {/* Added a subtle shadow here to make the selected doctor pop */}
             <Card selected style={{ 
               marginBottom: S.lg, flexDirection: "row", alignItems: "center", gap: S.md,
               shadowColor: C.primary, shadowOpacity: mode === "dark" ? 0.2 : 0.1, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3
@@ -172,8 +188,7 @@ export default function BookingScreen({
             </Card>
 
             <Section title="Pick a date" />
-            {/* THE NEW HORIZONTAL DATE SCROLLER */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: S.lg, marginHorizontal: -S.lg }} contentContainerStyle={{ paddingHorizontal: S.lg, gap: S.sm }}>
+            <KeyboardAwareScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: S.lg, marginHorizontal: -S.lg }} contentContainerStyle={{ paddingHorizontal: S.lg, gap: S.sm }}>
               {next7Days.map((d, i) => {
                 const isSelected = d.toDateString() === date.toDateString();
                 const dayName = d.toLocaleDateString("en-US", { weekday: "short" });
@@ -195,9 +210,8 @@ export default function BookingScreen({
                   </Pressable>
                 );
               })}
-            </ScrollView>
+            </KeyboardAwareScrollView>
             
-            {/* Keep the native picker for dates further out */}
             <Pressable onPress={() => setShowPicker(true)} style={{ marginBottom: S.lg }}>
               <Card>
                 <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
@@ -259,12 +273,11 @@ export default function BookingScreen({
             <Input label="Notes for doctor (optional)" value={notes} onChangeText={setNotes} placeholder="Anything the doctor should know" />
           </>
         )}
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
-      {/* THE NEW STICKY BOTTOM BUTTON */}
-      {showStickyButton && (
+      {/* STICKY BUTTON */}
+      {showStickyButton && !isKeyboardVisible && (
         <View style={{
-          position: "absolute", bottom: 0, left: 0, right: 0,
           backgroundColor: C.surface,
           paddingHorizontal: S.lg, paddingTop: S.md, paddingBottom: Math.max(insets.bottom, S.lg),
           borderTopWidth: 1, borderTopColor: C.border,

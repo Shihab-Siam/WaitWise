@@ -5,6 +5,7 @@ import * as staffService from "../services/staff.service.ts";
 import * as queueService from "../services/queue.service.ts";
 import * as staffQueueV2 from "../services/staff-queue-v2.service.ts";
 import * as notificationService from "../services/notification.service.ts";
+import PDFDocument from "pdfkit";
 
 const querySchema = z.object({
   doctorId: z.coerce.number().int().positive(),
@@ -544,6 +545,52 @@ export async function skip(req: Request, res: Response, next: NextFunction) {
     }
 
     res.json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function downloadReport(req: Request, res: Response, next: NextFunction) {
+  try {
+    const doctorId = Number(req.query.doctorId);
+    const doctor = await db.orm.public.Doctor.where({ id: doctorId }).first();
+    
+    // Fetch all today's appointments for this doctor
+    const all = await db.orm.public.Appointment.where({ doctorId }).all();
+    const todays = all.filter((a) => {
+      const d = new Date((a.appointmentDate as any).epochMilliseconds);
+      const today = new Date();
+      return d.toDateString() === today.toDateString();
+    });
+
+    const completed = todays.filter(a => a.status === "COMPLETED").length;
+    const noShow = todays.filter(a => a.status === "NO_SHOW").length;
+
+    // Generate PDF
+    const doc = new PDFDocument();
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="report-${doctor?.name}.pdf"`);
+
+    doc.pipe(res);
+    
+    doc.fontSize(20).text("WaitWise Daily Report", { align: "center" });
+    doc.moveDown();
+    doc.fontSize(12).text(`Doctor: ${doctor?.name}`);
+    doc.text(`Date: ${new Date().toDateString()}`);
+    doc.moveDown();
+    doc.text(`Total Appointments: ${todays.length}`);
+    doc.text(`Completed: ${completed}`);
+    doc.text(`No-Shows: ${noShow}`);
+    doc.moveDown();
+    
+    doc.fontSize(14).text("Patient List:");
+    doc.moveDown();
+    
+    todays.forEach(a => {
+      doc.fontSize(10).text(`Token #${a.tokenNumber} - Status: ${a.status}`);
+    });
+
+    doc.end();
   } catch (err) {
     next(err);
   }

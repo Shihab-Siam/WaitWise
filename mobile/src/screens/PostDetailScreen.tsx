@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { View, Text, TextInput, Pressable, ActivityIndicator, Alert, ScrollView } from "react-native";
+import { useEffect, useState, useCallback } from "react";
+import { View, Text, TextInput, Pressable, ActivityIndicator, Alert, ScrollView, RefreshControl } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { io, Socket } from "socket.io-client";
 import { Ionicons } from "@expo/vector-icons";
@@ -15,6 +15,7 @@ export default function PostDetailScreen({ postId, onBack }: { postId: number; o
   const [post, setPost] = useState<PostDetail | null>(null);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const insets = useSafeAreaInsets();
 
   const pill = {
@@ -28,12 +29,23 @@ export default function PostDetailScreen({ postId, onBack }: { postId: number; o
     padding: 10, borderRadius: 8, backgroundColor: C.warningTint,
   };
 
-  useEffect(() => {
-    (async () => {
-      try { setPost(await getPost(postId)); }
-      catch (err: any) { Alert.alert("Load failed", err?.response?.data?.error || err.message); }
-    })();
+  const load = useCallback(async () => {
+    try { 
+      setPost(await getPost(postId)); 
+    } catch (err: any) { 
+      Alert.alert("Load failed", err?.response?.data?.error || err.message); 
+    }
   }, [postId]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function onRefresh() {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }
 
   useEffect(() => {
     let socket: Socket | null = null;
@@ -78,7 +90,11 @@ export default function PostDetailScreen({ postId, onBack }: { postId: number; o
   return (
     <Screen>
       <Header title="Post" onBack={onBack} />
-      <ScrollView contentContainerStyle={{ padding: S.lg, paddingBottom: insets.bottom + S.xxl }} keyboardShouldPersistTaps="handled">
+      <ScrollView 
+        contentContainerStyle={{ padding: S.lg, paddingBottom: insets.bottom + S.xxl }} 
+        keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.primary} />}
+      >
         <Card style={{ marginBottom: S.lg }}>
           <Text style={T.captionStrong}>{post.author?.name}</Text>
           <Text style={[T.body, { marginTop: 8, marginBottom: S.lg }]}>{post.content}</Text>

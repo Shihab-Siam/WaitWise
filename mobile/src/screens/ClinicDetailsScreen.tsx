@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { View, Text, ScrollView, ActivityIndicator, Pressable } from "react-native";
+import { useEffect, useState, useCallback } from "react";
+import { View, Text, ScrollView, ActivityIndicator, Pressable, RefreshControl } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import { Ionicons } from "@expo/vector-icons";
@@ -24,18 +24,30 @@ export default function ClinicDetailsScreen({ clinicId, onBack, onOpenLocation }
   const [clinic, setClinic] = useState<any>(null);
   const [media, setMedia] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const insets = useSafeAreaInsets();
+
+  const load = useCallback(async () => {
+    try {
+      const { data: cd } = await api.get(`/api/clinics/${clinicId}`);
+      setClinic(cd.clinic);
+      const { data: md } = await api.get(`/api/clinics/${clinicId}/media`);
+      setMedia(md.data || []);
+    } catch {} 
+  }, [clinicId]);
 
   useEffect(() => {
     (async () => {
-      try {
-        const { data: cd } = await api.get(`/api/clinics/${clinicId}`);
-        setClinic(cd.clinic);
-        const { data: md } = await api.get(`/api/clinics/${clinicId}/media`);
-        setMedia(md.data || []);
-      } catch {} finally { setLoading(false); }
+      await load();
+      setLoading(false);
     })();
-  }, [clinicId]);
+  }, [load]);
+
+  async function onRefresh() {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }
 
   if (loading) return <LoadingScreen />;
   if (!clinic) return <Screen><Header title="Clinic" onBack={onBack} /><Text style={{ padding: S.lg }}>Clinic not found.</Text></Screen>;
@@ -49,7 +61,10 @@ export default function ClinicDetailsScreen({ clinicId, onBack, onOpenLocation }
   return (
     <Screen>
       <Header title={clinic.name} subtitle={[clinic.area, clinic.category].filter(Boolean).join(" · ")} onBack={onBack} />
-      <ScrollView contentContainerStyle={{ padding: S.lg, paddingBottom: insets.bottom + S.xxl }}>
+      <ScrollView 
+        contentContainerStyle={{ padding: S.lg, paddingBottom: insets.bottom + S.xxl }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.primary} />}
+      >
         <Card style={{ marginBottom: S.md }}>
           {info.map((i, idx) => (
             <View key={i.label} style={{ marginTop: idx === 0 ? 0 : S.md }}>

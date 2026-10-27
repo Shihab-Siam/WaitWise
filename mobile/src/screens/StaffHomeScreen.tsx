@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { View, Text, Pressable, ScrollView, ActivityIndicator, RefreshControl, Modal, TextInput, Alert, KeyboardAvoidingView, Platform, Linking } from "react-native"; // <-- Added Linking
+import { View, Text, Pressable, ScrollView, ActivityIndicator, RefreshControl, Modal, TextInput, Alert, KeyboardAvoidingView, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
+import * as FileSystem from "expo-file-system";
+import * as Sharing from "expo-sharing";
 import { Screen, Header, Card, Button, Badge, Section, LoadingScreen } from "../components/ui";
 import { api } from "../api/client";
 import { getUser, StoredUser } from "../store/auth";
@@ -34,6 +35,7 @@ export default function StaffHomeScreen({ onLogout, onOpenAnnouncements }: { onL
   const [walkInName, setWalkInName] = useState("");
   const [delayModal, setDelayModal] = useState(false);
   const [delayMins, setDelayMins] = useState("30");
+  const [downloading, setDownloading] = useState(false);
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
@@ -57,6 +59,7 @@ export default function StaffHomeScreen({ onLogout, onOpenAnnouncements }: { onL
       setQueue(q); setPaused(p.paused);
     } catch {} finally { setLoading(false); }
   }, [doctorId]);
+
   useEffect(() => { if (doctorId) load(); }, [doctorId, load]);
   useEffect(() => { if (!doctorId) return; const t = setInterval(load, 5000); return () => clearInterval(t); }, [doctorId, load]);
 
@@ -64,6 +67,7 @@ export default function StaffHomeScreen({ onLogout, onOpenAnnouncements }: { onL
     try { await api.post(url, body ?? {}); await load(); }
     catch (e: any) { Alert.alert("Action failed", e?.response?.data?.error || e.message); }
   }
+
   const callNext = () => doctorId && post(`/api/staff/queue/call-next?doctorId=${doctorId}`);
   const completeOnly = (id: number) => doctorId && post(`/api/staff/queue/complete?doctorId=${doctorId}`, { appointmentId: id });
   const skipToken = (id: number) => doctorId && post(`/api/staff/queue/skip?doctorId=${doctorId}`, { appointmentId: id });
@@ -84,11 +88,34 @@ export default function StaffHomeScreen({ onLogout, onOpenAnnouncements }: { onL
     setDelayModal(false);
   }
 
-  // NEW: Handle opening the PDF report
-  function openReport() {
+  // NEW: Secure PDF Download using Auth Headers
+  async function downloadReport() {
     if (!doctorId) return;
-    const url = `${process.env.EXPO_PUBLIC_API_URL}/api/staff/report?doctorId=${doctorId}`;
-    Linking.openURL(url).catch(() => Alert.alert("Error", "Could not open the report. Please try again."));
+    setDownloading(true);
+    try {
+      const url = `${process.env.EXPO_PUBLIC_API_URL}/api/staff/report?doctorId=${doctorId}`;
+      
+      // Fetch with the JWT token attached
+      const response = await api.get(url, { responseType: "arraybuffer" });
+      
+      // Convert ArrayBuffer to Base64
+      const base64 = btoa(new Uint8Array(response.data).reduce((data, byte) => data + String.fromCharCode(byte), ""));
+      
+      // Save file locally
+      const fileUri = FileSystem.documentDirectory + `WaitWise-Report-${doctorId}.pdf`;
+      await FileSystem.writeAsStringAsync(fileUri, base64, { encoding: FileSystem.EncodingType.Base64 });
+      
+      // Open native share sheet (user can save to files or email it)
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(fileUri, { mimeType: "application/pdf", dialogTitle: "Save Report" });
+      } else {
+        Alert.alert("Success", "Report downloaded to local storage.");
+      }
+    } catch (e: any) {
+      Alert.alert("Download Failed", "Could not generate PDF. Try again.");
+    } finally {
+      setDownloading(false);
+    }
   }
 
   if (loading) return <LoadingScreen />;
@@ -129,6 +156,10 @@ export default function StaffHomeScreen({ onLogout, onOpenAnnouncements }: { onL
         </Card>
 
         <Section title="Actions" />
+        
+        {/* Added Notify Arrival button back */}
+        <Button title="Notify: Doctor arrived" icon="megaphone-outline" variant="secondary" onPress={() => post("/api/staff/broadcast", { doctorId, title: "Doctor Arrived", body: "Please be ready." })} style={{ marginBottom: S.sm }} />
+        
         <Button title="Complete & call next" icon="checkmark-circle-outline" onPress={callNext} style={{ marginBottom: S.sm }} />
 
         <View style={{ flexDirection: "row", gap: S.sm, marginBottom: S.sm }}>
@@ -140,8 +171,8 @@ export default function StaffHomeScreen({ onLogout, onOpenAnnouncements }: { onL
         <Button title="Add walk-in patient" icon="person-add-outline" variant="secondary" onPress={() => setWalkInModal(true)} style={{ marginBottom: S.sm }} />
         <Button title="Manage announcements" icon="megaphone-outline" variant="secondary" onPress={onOpenAnnouncements} style={{ marginBottom: S.sm }} />
         
-        {/* NEW PDF REPORT BUTTON */}
-        <Button title="Download daily report" icon="document-text-outline" variant="secondary" onPress={openReport} style={{ marginBottom: S.xl }} />
+        {/* SECURE PDF REPORT BUTTON */}
+        <Button title={downloading ? "Generating PDF..." : "Download daily report"} icon="document-text-outline" variant="secondary" onPress={downloadReport} disabled={downloading} style={{ marginBottom: S.xl }} />
 
         <Section title={`Today's queue · ${queue?.tokens.length ?? 0}`} />
         {queue?.tokens.map((t) => {

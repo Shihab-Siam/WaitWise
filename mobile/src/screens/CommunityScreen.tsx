@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { View, Text, TextInput, Pressable, FlatList, ActivityIndicator, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { io, Socket } from "socket.io-client";
 import { Ionicons } from "@expo/vector-icons";
@@ -9,6 +8,7 @@ import { SOCKET_URL } from "../config";
 import { listPosts, createPost, PostSummary } from "../api/community";
 import { S, R } from "../theme";
 import { useTheme } from "../ThemeProvider";
+import { View, Text, TextInput, Pressable, FlatList, ActivityIndicator, Alert, RefreshControl } from "react-native";
 
 export default function CommunityScreen({ onOpenPost, onBack }: { onOpenPost: (id: number) => void; onBack: () => void }) {
   const { C, T } = useTheme();
@@ -19,6 +19,12 @@ export default function CommunityScreen({ onOpenPost, onBack }: { onOpenPost: (i
   const [draft, setDraft] = useState("");
   const [posting, setPosting] = useState(false);
   const insets = useSafeAreaInsets();
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await load(1); // Always refresh from page 1
+    setRefreshing(false);
+  }, [load]);
 
   const load = useCallback(async (p: number) => {
     setLoading(true);
@@ -78,6 +84,8 @@ export default function CommunityScreen({ onOpenPost, onBack }: { onOpenPost: (i
         keyExtractor={(p) => String(p.id)}
         onEndReached={() => { if (!loading && page < totalPages) { const n = page + 1; setPage(n); load(n); } }}
         onEndReachedThreshold={0.5}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.primary} />}
+        contentContainerStyle={{ padding: S.lg, paddingBottom: insets.bottom + S.xxl }}
         contentContainerStyle={{ padding: S.lg, paddingBottom: insets.bottom + S.xxl }}
         ListEmptyComponent={loading ? <ActivityIndicator color={C.primary} style={{ marginTop: S.xxxl }} /> : <EmptyState icon="chatbubbles-outline" title="No posts yet" description="Be the first to share an update." />}
         renderItem={({ item }) => (

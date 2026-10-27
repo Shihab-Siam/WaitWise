@@ -397,6 +397,12 @@ export async function pauseDoctor(req: Request, res: Response, next: NextFunctio
     }
     await assertCanManage((req as any).user.sub, doctorId);
     pausedDoctors.add(doctorId);
+    await notificationService.notifyDoctorQueue(doctorId, todayKey(), {
+      title: "Clinic Paused",
+      body: "The doctor has temporarily stepped away. Queue times may be delayed.",
+      type: "QUEUE_UPDATED",
+    });
+
     res.json({ paused: true, doctorId });
   } catch (err) {
     next(err);
@@ -412,6 +418,12 @@ export async function resumeDoctor(req: Request, res: Response, next: NextFuncti
     }
     await assertCanManage((req as any).user.sub, doctorId);
     pausedDoctors.delete(doctorId);
+    await notificationService.notifyDoctorQueue(doctorId, todayKey(), {
+      title: "Clinic Resumed",
+      body: "The doctor has returned. The queue is moving again.",
+      type: "QUEUE_UPDATED",
+    });
+
     res.json({ paused: false, doctorId });
   } catch (err) {
     next(err);
@@ -464,6 +476,15 @@ export async function reportDelay(req: Request, res: Response, next: NextFunctio
             visitStartMinute: (doctor.visitStartMinute ?? 540) + parsed.delayMinutes,
           } as any);
       }
+    }
+
+    const appt = await db.orm.public.Appointment.where({ id: parsed.appointmentId }).first();
+      if (appt) {
+        await notificationService.notifyDoctorQueue(appt.doctorId, todayKey(), {
+        title: "Doctor Delayed",
+        body: `The doctor is running ${parsed.delayMinutes} minutes late. Please check your updated ETA.`,
+        type: "QUEUE_UPDATED",
+      });
     }
 
     res.status(201).json({ ok: true, delayMinutes: parsed.delayMinutes });

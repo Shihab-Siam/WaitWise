@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { getUser, StoredUser } from "../store/auth";
+import { getUser, getToken, StoredUser } from "../store/auth";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, RefreshControl, Modal, TextInput, Alert, KeyboardAvoidingView, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as FileSystem from "expo-file-system";

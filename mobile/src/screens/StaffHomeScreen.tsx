@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
+import { getUser, StoredUser } from "../store/auth";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, RefreshControl, Modal, TextInput, Alert, KeyboardAvoidingView, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as FileSystem from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { Screen, Header, Card, Button, Badge, Section, LoadingScreen } from "../components/ui";
 import { api } from "../api/client";
-import { getUser, StoredUser } from "../store/auth";
 import { S, R } from "../theme";
 import { useTheme } from "../ThemeProvider";
 
@@ -87,32 +87,43 @@ export default function StaffHomeScreen({ onLogout, onOpenAnnouncements }: { onL
     await post("/api/staff/report-delay", { appointmentId: t.appointmentId, delayMinutes: mins, reason: "Doctor running late" });
     setDelayModal(false);
   }
-
-  // NEW: Secure PDF Download using Auth Headers
+ 
   async function downloadReport() {
     if (!doctorId) return;
     setDownloading(true);
     try {
       const url = `${process.env.EXPO_PUBLIC_API_URL}/api/staff/report?doctorId=${doctorId}`;
-      
-      // Fetch with the JWT token attached
-      const response = await api.get(url, { responseType: "arraybuffer" });
-      
-      // Convert ArrayBuffer to Base64
-      const base64 = btoa(new Uint8Array(response.data).reduce((data, byte) => data + String.fromCharCode(byte), ""));
-      
-      // Save file locally
+      const token = await getToken(); // Fetch the JWT token
+    
       const fileUri = FileSystem.documentDirectory + `WaitWise-Report-${doctorId}.pdf`;
-      await FileSystem.writeAsStringAsync(fileUri, base64, { encoding: FileSystem.EncodingType.Base64 });
       
-      // Open native share sheet (user can save to files or email it)
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(fileUri, { mimeType: "application/pdf", dialogTitle: "Save Report" });
+      // Download the file directly to the device storage with the Auth header
+      const downloadRes = await FileSystem.downloadAsync(
+        url,
+        fileUri,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`, // Adjust this if your backend uses a different header (e.g., 'x-auth-token')
+          },
+        }
+      );
+
+      if (downloadRes.status === 200) {
+        // Open the native share sheet
+        if (await Sharing.isAvailableAsync()) {
+          await Sharing.shareAsync(downloadRes.uri, { 
+            mimeType: "application/pdf", 
+            dialogTitle: "Save or Share Report" 
+          });
+        } else {
+          Alert.alert("Success", "Report downloaded to local storage.");
+        }
       } else {
-        Alert.alert("Success", "Report downloaded to local storage.");
+        Alert.alert("Download Failed", "Could not generate PDF. Server returned an error.");
       }
     } catch (e: any) {
-      Alert.alert("Download Failed", "Could not generate PDF. Try again.");
+      console.error(e);
+      Alert.alert("Download Failed", "Check your internet connection and try again.");
     } finally {
       setDownloading(false);
     }
@@ -134,8 +145,12 @@ export default function StaffHomeScreen({ onLogout, onOpenAnnouncements }: { onL
 
   return (
     <Screen>
-      <Header title={`Hi, ${user?.name ?? "there"}`} subtitle={`${queue?.doctorName ?? ""} · ${queue?.clinicName ?? ""}`} right={paused ? <Badge label="Paused" variant="danger" dot /> : undefined} />
-
+	<Header 
+	  brand={true} 
+	  title={`Hi, ${user?.name ?? "there"}`} 
+	  subtitle={`${queue?.doctorName ?? ""} · ${queue?.clinicName ?? ""}`} 
+	  right={paused ? <Badge label="Paused" variant="danger" dot /> : undefined} 
+	/>
       <ScrollView contentContainerStyle={{ padding: S.lg, paddingBottom: insets.bottom + S.xxl }} refreshControl={<RefreshControl refreshing={false} onRefresh={load} tintColor={C.primary} />}>
 
         <Card style={{ alignItems: "center", marginBottom: S.lg }}>

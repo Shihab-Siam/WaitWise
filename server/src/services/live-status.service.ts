@@ -82,16 +82,17 @@ export function computeLiveStatus(
       break;
     case "BOOKED":
     default: {
-      if (!doctorArrived) {
-        status = "BOOKED";
+      // If staff has started serving ANYONE, everyone else is WAITING.
+      // If staff hasn't touched the queue yet, they are just BOOKED.
+      if (anyStaffAction) {
+        status = "WAITING";
       } else {
-        const tokenTime = myTurnMs;
-        const withinHour = tokenTime <= nowMs + 60 * 60 * 1000;
-        status = withinHour ? "WAITING" : "BOOKED";
+        status = "BOOKED";
       }
     }
   }
 
+  // Calculate delay based on how many people are ahead of them in the queue
   const earlierPending = queue
     .slice(0, myIndex)
     .filter(
@@ -100,11 +101,8 @@ export function computeLiveStatus(
         a.status !== "NO_SHOW" &&
         a.status !== "CANCELLED"
     );
-
-  const delaySec =
-    status === "SERVING" || status === "COMPLETED"
-      ? 0
-      : earlierPending.length * 12 * 60;
+  // 12 minutes per person ahead
+  const delaySec = status === "SERVING" || status === "COMPLETED" ? 0 : earlierPending.length * 12 * 60;
 
   return {
     delaySeconds: delaySec,

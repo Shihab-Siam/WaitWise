@@ -57,12 +57,10 @@ export function ThemeToggle() {
   );
 }
 
-// Inside src/components/ui/index.tsx
-
 export function Header({
   brand, title, subtitle, onBack, right, compact,
 }: {
-  brand?: string; title: string; subtitle?: string;
+  brand?: boolean; title: string; subtitle?: string;
   onBack?: () => void; right?: React.ReactNode; compact?: boolean;
 }) {
   const { C, T } = useTheme();
@@ -77,10 +75,10 @@ export function Header({
       <View style={{ flexDirection: "row", alignItems: "center", minHeight: 40 }}>
         {onBack && <BackButton onPress={onBack} />}
         
-        {/* Compact Layout with LogoMark */}
+        {/* Compact Layout */}
         {compact && (
           <View style={{ flexDirection: "row", alignItems: "center", flex: 1, marginLeft: onBack ? 4 : 0, gap: 8 }}>
-            <LogoMark size={26} />
+            <LogoMark size={32} /> {/* This will be 32x32 */}
             <View style={{ flex: 1 }}>
               <Text style={T.h3} numberOfLines={1}>{title}</Text>
               {subtitle && <Text style={[T.caption, { fontSize: 12 }]} numberOfLines={1}>{subtitle}</Text>}
@@ -96,9 +94,9 @@ export function Header({
       {!compact && (
         <View style={{ marginTop: S.xs }}>
           {brand ? (
-            <LogoWordmark size={28} />
+            <LogoWordmark width={160} /> // Pass width instead of size
           ) : null}
-          <Text style={[T.h1, brand ? { marginTop: S.lg } : null]}>{title}</Text>
+          <Text style={[T.h1, brand ? { marginTop: S.md } : null]}>{title}</Text>
           {subtitle && <Text style={[T.caption, { marginTop: 2 }]}>{subtitle}</Text>}
         </View>
       )}

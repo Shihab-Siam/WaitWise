@@ -12,4 +12,16 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     },
   },
+  plugins: [
+    "expo-secure-store",
+    "@react-native-community/datetimepicker",
+    "expo-sharing",
+    "expo-file-system",
+    [
+      "expo-location",
+      {
+        locationWhenInUsePermission: "WaitWise uses your location to show travel time to clinics.",
+      },
+    ],
+  ],
 });

@@ -87,7 +87,7 @@ export default function PatientHomeScreen({
   return (
     <Screen>
       <Header
-        brand="WaitWise"
+        brand={true}
         title={`Hi, ${user?.name ?? "there"}`}
         subtitle="Your live appointments"
         right={<ThemeToggle />}

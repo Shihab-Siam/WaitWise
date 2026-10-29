@@ -261,16 +261,18 @@ export async function addWalkIn(req: Request, res: Response, next: NextFunction)
 
     const apptMs = Date.now() + 5 * 60 * 1000;
     const currentMinute = new Date().getHours() * 60 + new Date().getMinutes();
-    const shift = currentMinute < 15 * 60 ? "MORNING" : "NIGHT";
+    
+    // FIXED: Using the inferred shift instead of hardcoding "NIGHT"
+    const shift = currentMinute < 15 * 60 ? "MORNING" : "NIGHT"; 
+    
     const appointment = await db.orm.public.Appointment.create({
       patientId: patient.id,
       doctorId: parsed.doctorId,
       clinicId: doctor.clinicId,
       appointmentDate: Temporal.Instant.fromEpochMilliseconds(apptMs),
       tokenNumber: nextToken,
-      shift: "NIGHT",       // or infer from current time
+      shift: shift, 
       status: "BOOKED",
-      // If you added isWalkIn to the contract, keep this line:
       isWalkIn: true,
     } as any);
 
@@ -478,14 +480,12 @@ export async function reportDelay(req: Request, res: Response, next: NextFunctio
       }
     }
 
-    const appt = await db.orm.public.Appointment.where({ id: parsed.appointmentId }).first();
-      if (appt) {
-        await notificationService.notifyDoctorQueue(appt.doctorId, todayKey(), {
-        title: "Doctor Delayed",
-        body: `The doctor is running ${parsed.delayMinutes} minutes late. Please check your updated ETA.`,
-        type: "QUEUE_UPDATED",
-      });
-    }
+    // FIXED: Removed the duplicate `const appt` declaration here
+    await notificationService.notifyDoctorQueue(appt.doctorId, todayKey(), {
+      title: "Doctor Delayed",
+      body: `The doctor is running ${parsed.delayMinutes} minutes late. Please check your updated ETA.`,
+      type: "QUEUE_UPDATED",
+    });
 
     res.status(201).json({ ok: true, delayMinutes: parsed.delayMinutes });
   } catch (err) {

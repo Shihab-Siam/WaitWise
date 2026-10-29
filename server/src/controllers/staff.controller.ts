@@ -262,7 +262,7 @@ export async function addWalkIn(req: Request, res: Response, next: NextFunction)
     const apptMs = Date.now() + 5 * 60 * 1000;
     const currentMinute = new Date().getHours() * 60 + new Date().getMinutes();
     
-    // FIXED: Using the inferred shift instead of hardcoding "NIGHT"
+    // Determine shift based on time of day (before 3PM = MORNING, after = NIGHT)
     const shift = currentMinute < 15 * 60 ? "MORNING" : "NIGHT"; 
     
     const appointment = await db.orm.public.Appointment.create({
@@ -345,8 +345,6 @@ export async function reissueToken(req: Request, res: Response, next: NextFuncti
 
     const maxToken = sameDay.reduce((m, a) => Math.max(m, a.tokenNumber), 0);
     const newToken = maxToken + 1;
-
-    // Random offset so unique constraint on (doctorId, appointmentDate, tokenNumber) doesn't clash
     const apptMs = Date.now() + 30 * 60 * 1000 + Math.floor(Math.random() * 60000);
 
     await db.orm.public.Appointment
@@ -480,7 +478,6 @@ export async function reportDelay(req: Request, res: Response, next: NextFunctio
       }
     }
 
-    // FIXED: Removed the duplicate `const appt` declaration here
     await notificationService.notifyDoctorQueue(appt.doctorId, todayKey(), {
       title: "Doctor Delayed",
       body: `The doctor is running ${parsed.delayMinutes} minutes late. Please check your updated ETA.`,
@@ -530,6 +527,15 @@ export async function callSpecific(req: Request, res: Response, next: NextFuncti
       .where({ id: target.id })
       .update({ status: "IN_PROGRESS" });
 
+    // Notify the specific patient that they are being called
+    await notificationService.notifyUser({
+      userId: target.patientId,
+      appointmentId: target.id,
+      title: "It's your turn",
+      body: `Token #${target.tokenNumber} — please come to the doctor's room within 5 minutes.`,
+      type: "YOUR_TURN",
+    });
+
     res.json({ called: parsed.tokenNumber });
   } catch (err) {
     next(err);
@@ -574,9 +580,16 @@ export async function skip(req: Request, res: Response, next: NextFunction) {
 export async function downloadReport(req: Request, res: Response, next: NextFunction) {
   try {
     const doctorId = Number(req.query.doctorId);
+
+    // SECURITY FIX: Ensure the staff member is actually assigned to this doctor
+    await assertCanManage((req as any).user.sub, doctorId);
+
     const doctor = await db.orm.public.Doctor.where({ id: doctorId }).first();
-    
-    // Fetch all today's appointments for this doctor
+    if (!doctor) {
+      res.status(404).json({ error: "Doctor not found" });
+      return;
+    }
+
     const all = await db.orm.public.Appointment.where({ doctorId }).all();
     const todays = all.filter((a) => {
       const d = new Date((a.appointmentDate as any).epochMilliseconds);
@@ -587,16 +600,18 @@ export async function downloadReport(req: Request, res: Response, next: NextFunc
     const completed = todays.filter(a => a.status === "COMPLETED").length;
     const noShow = todays.filter(a => a.status === "NO_SHOW").length;
 
-    // Generate PDF
     const doc = new PDFDocument();
+    
+    // FIX: Sanitize the filename so it doesn't break the HTTP header
+    const safeName = (doctor.name || `doctor-${doctorId}`).replace(/[^a-z0-9]/gi, '_').toLowerCase();
     res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `attachment; filename="report-${doctor?.name}.pdf"`);
+    res.setHeader("Content-Disposition", `attachment; filename="WaitWise-Report-${safeName}.pdf"`);
 
     doc.pipe(res);
     
     doc.fontSize(20).text("WaitWise Daily Report", { align: "center" });
     doc.moveDown();
-    doc.fontSize(12).text(`Doctor: ${doctor?.name}`);
+    doc.fontSize(12).text(`Doctor: ${doctor.name}`);
     doc.text(`Date: ${new Date().toDateString()}`);
     doc.moveDown();
     doc.text(`Total Appointments: ${todays.length}`);

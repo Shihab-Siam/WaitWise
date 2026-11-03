@@ -11,6 +11,7 @@ import { login } from "../api/auth";
 import { saveToken, saveUser } from "../store/auth"; // Make sure you have these in store/auth.ts
 import { S, R } from "../theme";
 import { useTheme } from "../ThemeProvider";
+import * as AuthSession from 'expo-auth-session';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -26,32 +27,56 @@ export default function SignupScreen({ onBack, onSignedUp }: { onBack: () => voi
   const [usernameOk, setUsernameOk] = useState<boolean | null>(null);
   const [usernameChecking, setUsernameChecking] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [showManualForm, setShowManualForm] = useState(false);
   const insets = useSafeAreaInsets();
 
   // ─── GOOGLE AUTH SETUP ───
   // PASTE YOUR WEB CLIENT ID HERE
   const [request, response, promptAsync] = Google.useIdTokenAuthRequest({
-    clientId: 'YOUR_WEB_CLIENT_ID.apps.googleusercontent.com', 
+    clientId: '281794401002-4kum173131iutmh10as5m2bpktnjj9kr.apps.googleusercontent.com', 
+    redirectUri: AuthSession.makeRedirectUri({ useProxy: true }),
   });
 
   useEffect(() => {
     if (response?.type === 'success') {
       const { id_token } = response.params;
-      handleGoogleSignup(id_token);
+      handleSocialLogin('google', { idToken: id_token });
+    } else if (response?.type === 'error') {
+        Alert.alert("Google Sign-In Error", response.error?.message || "An unknown error occurred.");
     }
   }, [response]);
 
-  async function handleGoogleSignup(idToken: string) {
+  async function handleSocialLogin(provider: 'google' | 'apple', credentials: any) {
     setLoading(true);
     try {
-      const res = await api.post('/api/auth/google', { idToken });
-      await saveToken(res.data.token);
-      await saveUser(res.data.user);
-      onSignedUp(res.data.user.role);
+        const endpoint = provider === 'google' ? '/api/auth/google' : '/api/auth/apple';
+        const res = await api.post(endpoint, credentials);
+        await saveToken(res.data.token);
+        await saveUser(res.data.user);
+        onSignedUp(res.data.user.role);
     } catch (err: any) {
-      Alert.alert("Google Signup Failed", err?.response?.data?.error || err.message);
+        Alert.alert(`${provider.charAt(0).toUpperCase() + provider.slice(1)} Signup Failed`, err?.response?.data?.error || err.message);
     } finally {
-      setLoading(false);
+        setLoading(false);
+    }
+  }
+
+  async function signInWithApple() {
+    try {
+      const credential = await AppleAuthentication.signInAsync({
+        requestedScopes: [
+          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+          AppleAuthentication.AppleAuthenticationScope.EMAIL,
+        ],
+      });
+      // Send credential to your backend for verification
+      handleSocialLogin('apple', { identityToken: credential.identityToken });
+    } catch (e: any) {
+      if (e.code === 'ERR_REQUEST_CANCELED') {
+        // handle that the user canceled the sign-in flow
+      } else {
+        Alert.alert("Apple Sign-In Error", e.message);
+      }
     }
   }
 
@@ -109,7 +134,7 @@ export default function SignupScreen({ onBack, onSignedUp }: { onBack: () => voi
       // 2. Register User (Note: If your backend accepts profilePic, add it here)
       await api.post("/api/auth/register", {
         email: email.trim(), username: username.trim(), name: name.trim(),
-        phone: phone.trim() || undefined, password, role: "PATIENT",
+        phone: phone.trim() || undefined, password, role: "PATIENT", profilePicUrl: finalImageUrl || undefined,
       });
       
       // 3. Login

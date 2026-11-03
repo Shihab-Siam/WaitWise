@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'68b9fea3b17d0f9fa3a09fdacf4ad235f6e572956f19e44848ccb6177fd77025'>;
+  StorageHashBase<'eaa0104481d76eec6bb3d09d84d27406172f0a28fa41781d4fec4c3eb2dca17e'>;
 export type ExecutionHash =
   ExecutionHashBase<'08f37ffb7d87c7cc0ebb2145b417bcf6c48af09f21d84020dd957579be9c9cba'>;
 export type ProfileHash =
@@ -417,6 +417,7 @@ export type FieldOutputTypes = {
       readonly passwordHash: CodecTypes['pg/text@1']['output'];
       readonly name: CodecTypes['pg/text@1']['output'];
       readonly phone: CodecTypes['pg/text@1']['output'] | null;
+      readonly profilePicUrl: CodecTypes['pg/text@1']['output'] | null;
       readonly role: 'PATIENT' | 'STAFF' | 'ADMIN';
       readonly emailVerified: CodecTypes['pg/bool@1']['output'];
       readonly phoneVerified: CodecTypes['pg/bool@1']['output'];
@@ -612,6 +613,7 @@ export type FieldInputTypes = {
       readonly passwordHash: CodecTypes['pg/text@1']['input'];
       readonly name: CodecTypes['pg/text@1']['input'];
       readonly phone: CodecTypes['pg/text@1']['input'] | null;
+      readonly profilePicUrl: CodecTypes['pg/text@1']['input'] | null;
       readonly role: 'PATIENT' | 'STAFF' | 'ADMIN';
       readonly emailVerified: CodecTypes['pg/bool@1']['input'];
       readonly phoneVerified: CodecTypes['pg/bool@1']['input'];
@@ -809,6 +811,7 @@ export type StorageColumnTypes = {
       readonly passwordHash: CodecTypes['pg/text@1']['output'];
       readonly phone: CodecTypes['pg/text@1']['output'] | null;
       readonly phoneVerified: CodecTypes['pg/bool@1']['output'];
+      readonly profilePicUrl: CodecTypes['pg/text@1']['output'] | null;
       readonly role: 'PATIENT' | 'STAFF' | 'ADMIN';
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly username: CodecTypes['pg/text@1']['output'];
@@ -1004,6 +1007,7 @@ export type StorageColumnInputTypes = {
       readonly passwordHash: CodecTypes['pg/text@1']['input'];
       readonly phone: CodecTypes['pg/text@1']['input'] | null;
       readonly phoneVerified: CodecTypes['pg/bool@1']['input'];
+      readonly profilePicUrl: CodecTypes['pg/text@1']['input'] | null;
       readonly role: 'PATIENT' | 'STAFF' | 'ADMIN';
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly username: CodecTypes['pg/text@1']['input'];
@@ -2545,6 +2549,11 @@ type ContractBase = Omit<
                   readonly nullable: false;
                 };
                 readonly phone: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly profilePicUrl: {
                   readonly nativeType: 'text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: true;
@@ -4277,6 +4286,10 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly profilePicUrl: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly role: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -4434,6 +4447,7 @@ type ContractBase = Omit<
                 readonly passwordHash: { readonly column: 'passwordHash' };
                 readonly name: { readonly column: 'name' };
                 readonly phone: { readonly column: 'phone' };
+                readonly profilePicUrl: { readonly column: 'profilePicUrl' };
                 readonly role: { readonly column: 'role' };
                 readonly emailVerified: { readonly column: 'emailVerified' };
                 readonly phoneVerified: { readonly column: 'phoneVerified' };

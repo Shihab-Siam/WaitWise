@@ -10,6 +10,7 @@ export type StoredUser = {
   username: string;
   name: string;
   role: "PATIENT" | "STAFF" | "ADMIN";
+  profilePicUrl?: string | null;
   emailVerified: boolean;
   phoneVerified: boolean;
 };

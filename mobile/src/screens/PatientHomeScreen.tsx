@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { View, Text, ScrollView, RefreshControl, ActivityIndicator, Pressable, StyleSheet, Alert } from "react-native";
+import { View, Text, ScrollView, RefreshControl, ActivityIndicator, Pressable, StyleSheet, Alert, Image } from "react-native";
 import { MotiView } from "moti";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -110,8 +110,27 @@ export default function PatientHomeScreen({
       >
         <AnnouncementBanner />
         
-        {/* CLEAN GREETING - No Emoji */}
-        <Text style={[T.h2, { marginBottom: S.lg }]}>Hi, {user?.name?.split(" ")[0] ?? "there"}</Text>
+        {/* PROFILE AVATAR & GREETING */}
+        <View style={{ flexDirection: "row", alignItems: "center", marginBottom: S.lg, gap: S.md }}>
+          <View style={{ 
+            width: 48, height: 48, borderRadius: 24, 
+            backgroundColor: C.primaryTint, 
+            alignItems: "center", justifyContent: "center",
+            overflow: "hidden" 
+          }}>
+            {(user as any)?.profilePicUrl ? (
+              <Image 
+                source={{ uri: (user as any).profilePicUrl }} 
+                style={{ width: "100%", height: "100%" }} 
+              />
+            ) : (
+              <Text style={{ fontSize: 20, fontWeight: "700", color: C.primaryText }}>
+                {user?.name?.charAt(0).toUpperCase() ?? "U"}
+              </Text>
+            )}
+          </View>
+          <Text style={[T.h2]}>Hi, {user?.name?.split(" ")[0] ?? "there"}</Text>
+        </View>
 
         {/* QUICK ACTIONS */}
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: S.sm, marginBottom: S.xl }}>

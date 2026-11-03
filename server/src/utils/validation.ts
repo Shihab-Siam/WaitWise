@@ -17,6 +17,7 @@ export const registerSchema = z.object({
     z.string().min(6, "Phone must be at least 6 digits").max(20).optional()
   ),
   role: z.enum(["PATIENT", "STAFF", "ADMIN"]).default("PATIENT"),
+  profilePicUrl: z.string().url().optional(),
 });
 
 export const loginSchema = z.object({

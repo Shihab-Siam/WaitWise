@@ -50,6 +50,7 @@ export async function googleSignup(req: Request, res: Response, next: NextFuncti
         passwordHash: "google-oauth-no-password", 
         role: "PATIENT",
         emailVerified: true, // Google already verified it!
+        profilePicUrl: picture || null
       });
     }
 

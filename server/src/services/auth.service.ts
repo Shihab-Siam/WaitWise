@@ -57,6 +57,7 @@ export async function registerUser(input: RegisterInput) {
     name: input.name,
     phone: input.phone ?? null,
     role: input.role ?? "PATIENT",
+    profilePicUrl: input.profilePicUrl ?? null,
   })) as UserRecord;
 
   return { user: sanitize(user), ...issueTokens(user) };

@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { View, Text, Pressable, Alert, KeyboardAvoidingView, Platform, ScrollView } from "react-native";
+import { View, Text, Pressable, Alert, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view"; // <-- IMPORT
 import { Screen, Button, Input, ThemeToggle } from "../components/ui";
 import { useTheme } from "../ThemeProvider";
 import { login } from "../api/auth";
 import { S } from "../theme";
-import { LogoWordmark } from "../components/ui/Logo"; // <-- Make sure this is imported
+import { LogoWordmark } from "../components/ui/Logo";
 
 export default function LoginScreen({
   onLogin, onGoSignup, onForgotPassword,
@@ -29,38 +30,40 @@ export default function LoginScreen({
       <View style={{ position: "absolute", top: insets.top + 8, right: 16, zIndex: 10 }}>
         <ThemeToggle />
       </View>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView
-          contentContainerStyle={{ flexGrow: 1, justifyContent: "center", paddingHorizontal: S.xxl, paddingBottom: insets.bottom + S.xxl }}
-          keyboardShouldPersistTaps="handled"
-        >
-          {/* UPDATED LOGO BLOCK */}
-          <View style={{ alignItems: "center", marginBottom: S.xxxl }}>
-            <LogoWordmark size={38} />
-            <Text style={[T.caption, { textAlign: "center", marginTop: 12 }]}>
-              Know when you'll actually be served.
-            </Text>
-          </View>
+      
+      {/* REPLACED WITH KEYBOARD AWARE SCROLL VIEW */}
+      <KeyboardAwareScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ flexGrow: 1, justifyContent: "center", paddingHorizontal: S.xxl, paddingBottom: insets.bottom + S.xxl }}
+        keyboardShouldPersistTaps="handled"
+        enableOnAndroid={true}
+        extraScrollHeight={100}
+      >
+        <View style={{ alignItems: "center", marginBottom: S.xxxl }}>
+          <LogoWordmark width={180} />
+          <Text style={[T.caption, { textAlign: "center", marginTop: 12 }]}>
+            Know when you'll actually be served.
+          </Text>
+        </View>
 
-          <Input label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="you@example.com" />
-          <Input label="Password" value={password} onChangeText={setPassword} secureTextEntry placeholder="Your password" />
+        <Input label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="you@example.com" />
+        <Input label="Password" value={password} onChangeText={setPassword} secureTextEntry placeholder="Your password" />
 
-          <Pressable onPress={onForgotPassword} style={{ alignSelf: "flex-end", marginBottom: S.lg }}>
-            <Text style={[T.captionStrong, { color: C.primaryText }]}>Forgot password?</Text>
-          </Pressable>
+        <Pressable onPress={onForgotPassword} style={{ alignSelf: "flex-end", marginBottom: S.lg }}>
+          <Text style={[T.captionStrong, { color: C.primaryText }]}>Forgot password?</Text>
+        </Pressable>
 
-          <Button title="Sign in" onPress={handleLogin} loading={loading} />
+        <Button title="Sign in" onPress={handleLogin} loading={loading} />
 
-          <Pressable onPress={onGoSignup} style={{ alignItems: "center", marginTop: S.xl }}>
-            <Text style={T.caption}>
-              New to WaitWise?{" "}
-              <Text style={{ color: C.primaryText, fontWeight: "600" }}>Create an account</Text>
-            </Text>
-          </Pressable>
+        <Pressable onPress={onGoSignup} style={{ alignItems: "center", marginTop: S.xl }}>
+          <Text style={T.caption}>
+            New to WaitWise?{" "}
+            <Text style={{ color: C.primaryText, fontWeight: "600" }}>Create an account</Text>
+          </Text>
+        </Pressable>
 
-          <Text style={[T.micro, { textAlign: "center", marginTop: S.xxxl }]}>Wait wisely, not blindly</Text>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        <Text style={[T.micro, { textAlign: "center", marginTop: S.xxxl }]}>Wait wisely, not blindly</Text>
+      </KeyboardAwareScrollView>
     </Screen>
   );
 }

@@ -4,6 +4,7 @@ import { requireAuth } from "../middleware/auth.middleware.ts";
 
 const router = Router();
 
+router.post("/google", authController.googleSignup);
 router.post("/register", authController.register);
 router.post("/login", authController.login);
 router.post("/refresh", authController.refresh);

@@ -78,6 +78,7 @@ model User {
   passwordHash  String
   name          String
   phone         String?
+  avatarUrl     String?
   role          UserRole @default(PATIENT)
   emailVerified Boolean  @default(false)
   phoneVerified Boolean  @default(false)

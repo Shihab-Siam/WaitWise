@@ -1,3 +1,6 @@
+import { db } from "../prisma/db.ts";
+import { OAuth2Client } from 'google-auth-library';
+import jwt from 'jsonwebtoken';
 import type { Request, Response, NextFunction } from "express";
 import * as authService from "../services/auth.service.ts";
 import * as verificationService from "../services/verification.service.ts";
@@ -11,6 +14,59 @@ import {
   forgotPasswordSchema,
   resetPasswordSchema,
 } from "../utils/validation.ts";
+
+const googleClient = new OAuth2Client(process.env.GOOGLE_WEB_CLIENT_ID);
+
+export async function googleSignup(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { idToken } = req.body;
+    
+    // 1. Verify the token with Google
+    const ticket = await googleClient.verifyIdToken({
+      idToken,
+      audience: process.env.GOOGLE_WEB_CLIENT_ID,
+    });
+    
+    const payload = ticket.getPayload();
+    if (!payload) {
+      res.status(400).json({ error: "Invalid token" });
+      return;
+    }
+
+    const { email, name } = payload;
+
+    // 2. Check if user exists
+    let user = await db.orm.public.User.where({ email }).first();
+
+    // 3. If not, create a new user
+    if (!user) {
+      const baseUsername = (email || "user").split('@')[0];
+      const uniqueUsername = `${baseUsername}_${Date.now().toString().slice(-4)}`;
+
+      user = await db.orm.public.User.create({
+        email: email!,
+        username: uniqueUsername,
+        name: name || "Google User",
+        passwordHash: "google-oauth-no-password", 
+        role: "PATIENT",
+        emailVerified: true, // Google already verified it!
+      });
+    }
+
+    // 4. Generate your app's JWT token
+    // IMPORTANT: Make sure this matches how your loginUser function generates tokens!
+    const token = jwt.sign({ sub: user.id, role: user.role }, process.env.JWT_SECRET as string, { expiresIn: '7d' });
+
+    res.json({
+      token,
+      user: { id: user.id, name: user.name, role: user.role, email: user.email }
+    });
+
+  } catch (error) {
+    console.error("Google auth error:", error);
+    next(error);
+  }
+}
 
 export async function register(req: Request, res: Response, next: NextFunction) {
   try {

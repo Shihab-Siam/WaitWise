@@ -2,8 +2,8 @@ import React from "react";
 import { Image } from "react-native";
 import { useTheme } from "../../ThemeProvider";
 
-const DARK_LOGO = require("../../assets/logos/waitwise-dark.png");
-const LIGHT_LOGO = require("../../assets/logos/waitwise-light.png");
+const DARK_LOGO = require("../../../assets/logos/waitwise-dark.png");
+const LIGHT_LOGO = require("../../../assets/logos/waitwise-light.png");
 
 type LogoProps = {
   width?: number;

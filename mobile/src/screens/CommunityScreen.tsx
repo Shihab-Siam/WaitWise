@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
+import { View, Text, TextInput, Pressable, FlatList, ActivityIndicator, Alert, RefreshControl } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { io, Socket } from "socket.io-client";
 import { Ionicons } from "@expo/vector-icons";
-import { Screen, Header, Card, Button, EmptyState, Badge } from "../components/ui";
+import { Screen, Header, Card, Button, EmptyState, Pagination } from "../components/ui";
+import { useTheme } from "../ThemeProvider";
 import { getToken } from "../store/auth";
 import { SOCKET_URL } from "../config";
 import { listPosts, createPost, PostSummary } from "../api/community";
 import { S, R } from "../theme";
-import { useTheme } from "../ThemeProvider";
-import { View, Text, TextInput, Pressable, FlatList, ActivityIndicator, Alert, RefreshControl } from "react-native";
 
 export default function CommunityScreen({ onOpenPost, onBack }: { onOpenPost: (id: number) => void; onBack: () => void }) {
   const { C, T } = useTheme();
@@ -18,13 +18,11 @@ export default function CommunityScreen({ onOpenPost, onBack }: { onOpenPost: (i
   const [totalPages, setTotalPages] = useState(1);
   const [draft, setDraft] = useState("");
   const [posting, setPosting] = useState(false);
+  
+  // THIS WAS MISSING!
+  const [refreshing, setRefreshing] = useState(false); 
+  
   const insets = useSafeAreaInsets();
-
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    await load(1); // Always refresh from page 1
-    setRefreshing(false);
-  }, [load]);
 
   const load = useCallback(async (p: number) => {
     setLoading(true);
@@ -32,11 +30,24 @@ export default function CommunityScreen({ onOpenPost, onBack }: { onOpenPost: (i
       const res = await listPosts(p, 20);
       setPosts((prev) => (p === 1 ? res.data : [...prev, ...res.data]));
       setTotalPages(res.totalPages);
-    } catch (err: any) { Alert.alert("Load failed", err?.response?.data?.error || err.message); }
-    finally { setLoading(false); }
+    } catch (err: any) {
+      Alert.alert("Load failed", err?.response?.data?.error || err.message);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
+  // Pull to refresh function
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await load(1); // Reset to page 1
+    setPage(1);
+    setRefreshing(false);
+  }, [load]);
+
   useEffect(() => { load(1); }, [load]);
+
+  // Socket connection for live updates
   useEffect(() => {
     let socket: Socket | null = null;
     (async () => {
@@ -56,8 +67,11 @@ export default function CommunityScreen({ onOpenPost, onBack }: { onOpenPost: (i
       const post = await createPost(draft.trim());
       setPosts((prev) => (prev.some((p) => p.id === post.id) ? prev : [post, ...prev]));
       setDraft("");
-    } catch (err: any) { Alert.alert("Post failed", err?.response?.data?.error || err.message); }
-    finally { setPosting(false); }
+    } catch (err: any) { 
+      Alert.alert("Post failed", err?.response?.data?.error || err.message); 
+    } finally { 
+      setPosting(false); 
+    }
   }
 
   return (
@@ -84,10 +98,17 @@ export default function CommunityScreen({ onOpenPost, onBack }: { onOpenPost: (i
         keyExtractor={(p) => String(p.id)}
         onEndReached={() => { if (!loading && page < totalPages) { const n = page + 1; setPage(n); load(n); } }}
         onEndReachedThreshold={0.5}
+        contentContainerStyle={{ padding: S.lg, paddingBottom: insets.bottom + S.xxl }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.primary} />}
-        contentContainerStyle={{ padding: S.lg, paddingBottom: insets.bottom + S.xxl }}
-        contentContainerStyle={{ padding: S.lg, paddingBottom: insets.bottom + S.xxl }}
-        ListEmptyComponent={loading ? <ActivityIndicator color={C.primary} style={{ marginTop: S.xxxl }} /> : <EmptyState icon="chatbubbles-outline" title="No posts yet" description="Be the first to share an update." />}
+        ListEmptyComponent={
+          loading ? <ActivityIndicator color={C.primary} style={{ marginTop: S.xxxl }} /> : 
+          <EmptyState icon="chatbubbles-outline" title="No posts yet" description="Be the first to share an update." />
+        }
+        ListFooterComponent={
+          !loading && posts.length > 0 ? (
+            <Pagination currentPage={page} totalPages={totalPages} onPageChange={(p) => { setPage(p); load(p); }} />
+          ) : null
+        }
         renderItem={({ item }) => (
           <Pressable onPress={() => onOpenPost(item.id)} style={{ marginBottom: S.sm }}>
             <Card>

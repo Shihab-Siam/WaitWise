@@ -1,70 +1,66 @@
 import { useCallback, useEffect, useState } from "react";
-import { View, Text, ScrollView, RefreshControl, ActivityIndicator } from "react-native";
+import { View, Text, ScrollView, RefreshControl, ActivityIndicator, Pressable, StyleSheet, Alert } from "react-native";
 import { MotiView } from "moti";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { Screen, Header, Button, Badge, Card, EmptyState, ThemeToggle } from "../components/ui";
+import { Screen, Badge, Card, EmptyState, ThemeToggle } from "../components/ui";
 import { useTheme } from "../ThemeProvider";
 import { api } from "../api/client";
 import { getUser, StoredUser } from "../store/auth";
 import AnnouncementBanner from "../components/common/AnnouncementBanner";
-import { S } from "../theme";
+import { S, R } from "../theme";
 
 type Appointment = any;
 
-function formatMinutes(m: number) {
-  const h = Math.floor(m / 60), mm = m % 60, ampm = h < 12 ? "AM" : "PM";
-  const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
-  return `${h12}:${mm.toString().padStart(2, "0")} ${ampm}`;
-}
-function estimateWait(a: Appointment): number | null {
-  if (a.predictedMinutes != null) return a.predictedMinutes;
-  if (a.shift !== "NIGHT" || a.doctor?.nightStartMinute == null) return null;
-  const now = new Date(); const s = new Date();
-  s.setHours(Math.floor(a.doctor.nightStartMinute / 60), a.doctor.nightStartMinute % 60, 0, 0);
-  const toShift = Math.max(0, Math.round((s.getTime() - now.getTime()) / 60000));
-  return toShift + Math.max(0, (a.position ?? 1) - 1) * 12;
-}
-function fmtWait(m: number | null | undefined): string {
-  if (m == null) return "—";
-  if (m <= 0) return "Now";
-  if (m >= 1440) { const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60); return h ? `${d}d ${h}h` : `${d}d`; }
-  if (m >= 60) { const h = Math.floor(m / 60), mm = m % 60; return mm ? `${h}h ${mm}m` : `${h}h`; }
-  return `${m}m`;
-}
-function statusMeta(s: string) {
-  switch (s) {
-    case "COMPLETED": return { label: "Completed", variant: "success" as const };
-    case "SERVING":   return { label: "Serving now", variant: "primary" as const };
-    case "WAITING":   return { label: "Waiting", variant: "warning" as const };
-    case "CHECKED_IN":return { label: "Checked in", variant: "warning" as const };
-    case "BOOKED":    return { label: "Booked", variant: "neutral" as const };
-    case "CANCELLED": return { label: "Cancelled", variant: "danger" as const };
-    default:          return { label: s, variant: "neutral" as const };
-  }
+function formatMinutes(m: number) { 
+  const h = Math.floor(m / 60), mm = m % 60, ampm = h < 12 ? "AM" : "PM"; 
+  const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h; 
+  return `${h12}:${mm.toString().padStart(2, "0")} ${ampm}`; 
 }
 
-const PAGE_SIZE = 5;
+function fmtWait(m: number | null | undefined): string { 
+  if (m == null) return "—"; 
+  if (m <= 0) return "Now"; 
+  if (m >= 1440) { const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60); return h ? `${d}d ${h}h` : `${d}d`; } 
+  if (m >= 60) { const h = Math.floor(m / 60), mm = m % 60; return mm ? `${h}h ${mm}m` : `${h}h`; } 
+  return `${m}m`; 
+}
+
+function statusMeta(s: string) { 
+  switch (s) { 
+    case "COMPLETED": return { label: "Completed", variant: "success" as const }; 
+    case "SERVING": return { label: "Serving now", variant: "primary" as const }; 
+    case "WAITING": return { label: "Waiting", variant: "warning" as const }; 
+    case "CHECKED_IN":return { label: "Checked in", variant: "warning" as const }; 
+    case "BOOKED": return { label: "Booked", variant: "neutral" as const }; 
+    case "CANCELLED": return { label: "Cancelled", variant: "danger" as const }; 
+    default: return { label: s, variant: "neutral" as const }; 
+  } 
+}
 
 export default function PatientHomeScreen({
-  onLogout, onBook, onOpenCommunity, onOpenAppointment,
+  onLogout, onBook, onOpenCommunity, onOpenAppointment, onOpenSearch, onOpenMap, onOpenAi
 }: {
-  onLogout: () => void; onBook: () => void; onOpenCommunity: () => void; onOpenAppointment: (id: number) => void;
+  onLogout: () => void; 
+  onBook: () => void; 
+  onOpenCommunity: () => void; 
+  onOpenAppointment: (id: number) => void;
+  onOpenSearch: () => void;
+  onOpenMap: () => void;
+  onOpenAi: () => void;
 }) {
   const { C, T } = useTheme();
   const [user, setUser] = useState<StoredUser | null>(null);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
   const insets = useSafeAreaInsets();
 
   const load = useCallback(async () => {
     try {
-      const { data } = await api.get(`/api/appointments/my?page=${page}&limit=${PAGE_SIZE}`);
-      setTotalPages(data.totalPages ?? 1);
+      const { data } = await api.get(`/api/appointments/my?page=1&limit=50`);
       const active = (data.data || []).filter((a: Appointment) => ["BOOKED", "CHECKED_IN", "WAITING", "SERVING"].includes(a.liveStatus));
+      
       const withPred = await Promise.all(active.map(async (a: Appointment) => {
         try {
           const { data: pred } = await api.get(`/api/predictions/appointment/${a.id}`);
@@ -73,106 +69,165 @@ export default function PatientHomeScreen({
       }));
       setAppointments(withPred);
     } catch {}
-  }, [page]);
+  }, []);
 
   useEffect(() => { (async () => { setUser(await getUser()); await load(); setLoading(false); })(); }, [load]);
   useEffect(() => { const t = setInterval(load, 5000); return () => clearInterval(t); }, [load]);
 
   async function refresh() { setRefreshing(true); await load(); setRefreshing(false); }
-  async function cancelAppointment(id: number) {
-    try { await api.post(`/api/appointments/${id}/cancel`); await load(); }
-    catch (e: any) { alert(e?.response?.data?.error || "Cancel failed"); }
-  }
+  async function cancelAppointment(id: number) { try { await api.post(`/api/appointments/${id}/cancel`); await load(); } catch (e: any) { alert(e?.response?.data?.error || "Cancel failed"); } }
+  function handleLogout() { Alert.alert("Sign Out", "Are you sure you want to sign out?", [{ text: "Cancel", style: "cancel" }, { text: "Sign Out", style: "destructive", onPress: onLogout }]); }
 
   return (
     <Screen>
-      <Header
-        brand={true}
-        title={`Hi, ${user?.name ?? "there"}`}
-        subtitle="Your live appointments"
-        right={<ThemeToggle />}
-      />
+      {/* HEADER */}
+      <View style={{ backgroundColor: C.surface, paddingTop: S.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border }}>
+        <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: S.lg, minHeight: 44, paddingBottom: S.sm }}>
+          <Text style={{ fontSize: 26, fontWeight: "800", letterSpacing: -0.8, color: C.ink }}>
+            Wait<Text style={{ color: "#079CFF" }}>Wise</Text>
+          </Text>
+          <View style={{ flex: 1 }} />
+          <View style={{ flexDirection: "row", gap: S.md }}>
+            <ThemeToggle />
+            <Pressable onPress={handleLogout} hitSlop={8}>
+              <Ionicons name="log-out-outline" size={26} color={C.ink} />
+            </Pressable>
+          </View>
+        </View>
+        
+        {/* SEARCH BAR */}
+        <Pressable onPress={onOpenSearch} style={{ paddingHorizontal: S.lg, paddingBottom: S.md }}>
+          <View style={{ backgroundColor: C.surfaceMuted, flexDirection: "row", alignItems: "center", paddingHorizontal: S.md, height: 40, borderRadius: R.full }}>
+            <Ionicons name="search" size={18} color={C.ink3} />
+            <Text style={{ color: C.ink3, fontSize: 14, marginLeft: S.sm }}>Search doctors, clinics, or specialties</Text>
+          </View>
+        </Pressable>
+      </View>
+
       <ScrollView
-        contentContainerStyle={{ padding: S.lg, paddingBottom: insets.bottom + S.xxl }}
+        contentContainerStyle={{ padding: S.lg, paddingBottom: 120 + insets.bottom }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={C.primary} />}
       >
         <AnnouncementBanner />
+        
+        {/* CLEAN GREETING - No Emoji */}
+        <Text style={[T.h2, { marginBottom: S.lg }]}>Hi, {user?.name?.split(" ")[0] ?? "there"}</Text>
 
-        <Button title="Book new appointment" icon="add" onPress={onBook} style={{ marginBottom: S.xl }} />
+        {/* QUICK ACTIONS */}
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: S.sm, marginBottom: S.xl }}>
+          <QuickAction icon="add-circle" label="Book Appointment" color={C.primary} onPress={onBook} />
+          <QuickAction icon="map" label="Clinic Map" color="#F59E0B" onPress={onOpenMap} />
+          <QuickAction icon="chatbubbles" label="Community" color="#8B5CF6" onPress={onOpenCommunity} />
+          <QuickAction icon="sparkles" label="Ask AI" color="#10B981" onPress={onOpenAi} />
+        </View>
+
+        <Text style={[T.micro, { marginBottom: S.md }]}>Upcoming appointments</Text>
 
         {loading ? (
           <ActivityIndicator color={C.primary} style={{ marginTop: S.xl }} />
         ) : appointments.length === 0 ? (
-          <Card><EmptyState icon="calendar-outline" title="No active appointments" description="When you book, your live token will appear here." /></Card>
+          <Card><EmptyState icon="calendar-outline" title="No active appointments" description="Tap Book Appointment to get started." /></Card>
         ) : (
           appointments.map((a) => {
             const st = statusMeta(a.liveStatus);
             const cancellable = ["BOOKED", "CHECKED_IN"].includes(a.liveStatus);
             const isNight = a.shift === "NIGHT";
-            const start = isNight ? a.doctor?.nightStartMinute : a.doctor?.visitStartMinute;
-            const end = isNight ? a.doctor?.nightEndMinute : a.doctor?.visitEndMinute;
+            
             return (
               <MotiView key={a.id} from={{ opacity: 0, translateY: 8 }} animate={{ opacity: 1, translateY: 0 }} transition={{ type: "timing", duration: 240 }} style={{ marginBottom: S.md }}>
-                <Card>
-                  <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: S.sm }}>
-                    <Text style={[T.captionStrong, { flex: 1 }]} numberOfLines={2}>{a.clinic?.name}</Text>
-                    <Badge label={st.label} variant={st.variant} dot />
-                  </View>
-                  <Text style={[T.h3, { marginTop: S.sm }]}>{a.doctor?.name}</Text>
-                  <Text style={[T.caption, { marginTop: 2 }]}>
-                    {a.doctor?.specialization} · Room {a.doctor?.roomNumber} · ৳{a.doctor?.serviceCharge}
-                  </Text>
-                  {start != null && end != null && (
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: S.sm }}>
-                      <Ionicons name={isNight ? "moon-outline" : "sunny-outline"} size={14} color={C.ink3} />
-                      <Text style={[T.caption, { fontSize: 12 }]}>
-                        {isNight ? "Night shift" : "Morning shift"} · {formatMinutes(start)} – {formatMinutes(end)}
-                      </Text>
+                <Pressable onPress={() => onOpenAppointment(a.id)}>
+                  <Card style={{ padding: S.md }}>
+                    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: S.sm }}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[T.bodyStrong, { fontSize: 15 }]} numberOfLines={1}>{a.doctor?.name}</Text>
+                        <Text style={[T.caption, { marginTop: 2 }]} numberOfLines={1}>{a.clinic?.name}</Text>
+                      </View>
+                      <Badge label={st.label} variant={st.variant} dot />
                     </View>
-                  )}
 
-                  <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", marginTop: S.lg }}>
-                    <View>
-                      <Text style={T.micro}>Token</Text>
-                      <Text style={{ fontSize: 30, lineHeight: 34, fontWeight: "800", color: C.primaryText, marginTop: 2, fontVariant: ["tabular-nums"] }}>
-                        #{a.tokenNumber}
+                    {/* PROFESSIONAL SHIFT LABEL - Using Icons instead of Emojis */}
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 6 }}>
+                      <Ionicons name={isNight ? "moon-outline" : "sunny-outline"} size={13} color={C.ink3} />
+                      <Text style={{ color: C.ink3, fontSize: 11 }}>
+                        {isNight ? "Night shift" : "Morning shift"} · {formatMinutes(isNight ? a.doctor?.nightStartMinute : a.doctor?.visitStartMinute)} – {formatMinutes(isNight ? a.doctor?.nightEndMinute : a.doctor?.visitEndMinute)}
                       </Text>
                     </View>
-                    <View style={{ alignItems: "flex-end" }}>
-                      <Text style={T.micro}>{a.liveStatus === "SERVING" ? "Your turn" : "Estimated wait"}</Text>
-                      <Text style={[T.h2, { marginTop: 2 }]}>
-                        {a.liveStatus === "SERVING" ? "Now"
-                          : (() => { const m = estimateWait(a); return m != null ? fmtWait(m) : a.position === 1 ? "You're first" : "—"; })()}
-                      </Text>
-                      {a.position && a.totalForDay && (
-                        <Text style={[T.caption, { fontSize: 11, marginTop: 2 }]}>Position {a.position} of {a.totalForDay}</Text>
-                      )}
-                    </View>
-                  </View>
 
-                  <View style={{ flexDirection: "row", gap: S.sm, marginTop: S.lg }}>
-                    <Button title="View details" variant="secondary" onPress={() => onOpenAppointment(a.id)} style={{ flex: 1, height: 44 }} />
+                    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", marginTop: S.md, backgroundColor: C.surfaceMuted, padding: S.sm, borderRadius: R.md }}>
+                      <View>
+                        <Text style={[T.micro, { fontSize: 10 }]}>Token</Text>
+                        <Text style={{ fontSize: 22, fontWeight: "800", color: C.primaryText, fontVariant: ["tabular-nums"] }}>#{a.tokenNumber}</Text>
+                      </View>
+                      <View style={{ alignItems: "flex-end" }}>
+                        <Text style={[T.micro, { fontSize: 10 }]}>{a.liveStatus === "SERVING" ? "Your turn" : "Wait"}</Text>
+                        <Text style={[T.bodyStrong, { fontSize: 16 }]}>
+                          {a.liveStatus === "SERVING" ? "Now" : fmtWait(a.predictedMinutes)}
+                        </Text>
+                      </View>
+                    </View>
+
                     {cancellable && (
-                      <Button title="Cancel" variant="ghost" onPress={() => cancelAppointment(a.id)} style={{ height: 44, paddingHorizontal: S.md }} />
+                      <Pressable onPress={() => cancelAppointment(a.id)} style={{ alignSelf: "flex-start", marginTop: S.md }}>
+                        <Text style={[T.captionStrong, { color: C.danger }]}>Cancel appointment</Text>
+                      </Pressable>
                     )}
-                  </View>
-                </Card>
+                  </Card>
+                </Pressable>
               </MotiView>
             );
           })
         )}
-
-        {!loading && totalPages > 1 && (
-          <Card style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: S.sm }}>
-            <Button title="Prev" variant="secondary" disabled={page <= 1} onPress={() => setPage((p) => Math.max(1, p - 1))} style={{ height: 40, paddingHorizontal: S.md }} />
-            <Text style={T.captionStrong}>Page {page} of {totalPages}</Text>
-            <Button title="Next" variant="secondary" disabled={page >= totalPages} onPress={() => setPage((p) => Math.min(totalPages, p + 1))} style={{ height: 40, paddingHorizontal: S.md }} />
-          </Card>
-        )}
-
-        <Button title="Open community" icon="chatbubbles-outline" variant="secondary" onPress={onOpenCommunity} style={{ marginTop: S.lg }} />
-        <Button title="Sign out" variant="ghost" onPress={onLogout} style={{ marginTop: S.xl, height: 44 }} />
       </ScrollView>
+
+      {/* FLOATING AI BUTTON */}
+      <Pressable
+        onPress={onOpenAi}
+        style={({ pressed }) => [{
+          position: "absolute", bottom: 80 + insets.bottom, right: S.lg,
+          width: 60, height: 60, borderRadius: 30, 
+          backgroundColor: C.primary, alignItems: "center", justifyContent: "center",
+          shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 6, elevation: 5,
+          opacity: pressed ? 0.8 : 1,
+        }]}
+      >
+        <Ionicons name="sparkles" size={28} color={C.white} />
+      </Pressable>
+
+      {/* BOTTOM TAB BAR */}
+      <View style={{
+        position: "absolute", bottom: 0, left: 0, right: 0,
+        backgroundColor: C.surface, flexDirection: "row",
+        borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border,
+        paddingBottom: insets.bottom, height: 60 + insets.bottom,
+      }}>
+        <TabItem icon="home" label="Home" active={true} onPress={() => {}} />
+        <TabItem icon="search" label="Search" active={false} onPress={onOpenSearch} />
+        <TabItem icon="chatbubbles" label="Community" active={false} onPress={onOpenCommunity} />
+        <TabItem icon="person" label="Profile" active={false} onPress={() => Alert.alert("Profile", "Coming soon!")} />
+      </View>
     </Screen>
+  );
+}
+
+function QuickAction({ icon, label, color, onPress }: { icon: any; label: string; color: string; onPress: () => void }) {
+  const { C } = useTheme();
+  return (
+    <Pressable onPress={onPress} style={{ width: "48.5%", backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: R.lg, padding: S.md, alignItems: "flex-start" }}>
+      <View style={{ backgroundColor: color + "15", padding: 8, borderRadius: 12, marginBottom: 8 }}>
+        <Ionicons name={icon} size={22} color={color} />
+      </View>
+      <Text style={{ fontSize: 13, fontWeight: "600", color: C.ink }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function TabItem({ icon, label, active, onPress }: { icon: any, label: string, active: boolean, onPress: () => void }) {
+  const { C } = useTheme();
+  const color = active ? C.primary : C.ink3;
+  return (
+    <Pressable onPress={onPress} style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 4 }}>
+      <Ionicons name={icon} size={24} color={color} />
+      <Text style={{ fontSize: 11, fontWeight: active ? "700" : "500", color }}>{label}</Text>
+    </Pressable>
   );
 }

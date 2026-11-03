@@ -17,6 +17,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "@react-native-community/datetimepicker",
     "expo-sharing",
     "expo-file-system",
+    "expo-web-browser",
     [
       "expo-location",
       {

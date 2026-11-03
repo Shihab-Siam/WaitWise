@@ -16,6 +16,7 @@ import announcementRoutes from "./routes/announcement.routes.ts";
 import aiRoutes from "./routes/ai.routes.ts";
 import { errorHandler } from "./middleware/error.middleware.ts";
 import { initSocket } from "./socket/index.ts";
+import uploadRoutes from "./routes/upload.routes.ts";
 
 dotenv.config();
 
@@ -53,6 +54,8 @@ app.use("/api/staff", staffRoutes);
 app.use("/api/announcements", announcementRoutes);
 app.use(errorHandler);
 app.use("/api/ai", aiRoutes);
+app.use("/api/upload", uploadRoutes);
+
 
 const PORT = Number(process.env.PORT) || 5000;
 

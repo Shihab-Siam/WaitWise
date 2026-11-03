@@ -104,18 +104,23 @@ export default function App() {
             </>
           ) : (
             <>
-              <Stack.Screen name="Home">
-                {({ navigation }) => (
-                  <PatientHomeScreen
-                    onLogout={logout}
-                    onBook={() => navigation.navigate("ClinicSearch" as never)}
-                    onOpenCommunity={() => navigation.navigate("Community" as never)}
-                    onOpenAppointment={(id: number) =>
-                      navigation.navigate("AppointmentConfirm" as never, { appointmentId: id } as never)
-                    }
-                  />
-                )}
-              </Stack.Screen>
+	<Stack.Screen name="Home">
+	  {({ navigation }) => (
+	    <PatientHomeScreen
+	      onLogout={logout}
+	      onBook={() => navigation.navigate("ClinicSearch" as never)}
+	      onOpenCommunity={() => navigation.navigate("Community" as never)}
+	      onOpenAppointment={(id: number) =>
+	        navigation.navigate("AppointmentConfirm" as never, { appointmentId: id } as never)
+	      }
+	      onOpenSearch={() => navigation.navigate("ClinicSearch" as never)}
+	      onOpenMap={() => navigation.navigate("ClinicMap" as never)}
+	      onOpenAi={() =>
+	        navigation.navigate("AiAssistant" as never, { appointmentId: 0 } as never)
+	      }
+	    />
+	  )}
+	</Stack.Screen>
 
               <Stack.Screen name="ClinicSearch">
                 {({ navigation }) => (

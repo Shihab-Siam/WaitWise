@@ -1,13 +1,18 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { View, Text, Pressable, Alert, Image, KeyboardAvoidingView, Platform, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
+import * as Google from 'expo-auth-session/providers/google';
+import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from "@expo/vector-icons";
 import { Screen, Header, Button, Input } from "../components/ui";
 import { api } from "../api/client";
 import { login } from "../api/auth";
+import { saveToken, saveUser } from "../store/auth"; // Make sure you have these in store/auth.ts
 import { S, R } from "../theme";
 import { useTheme } from "../ThemeProvider";
+
+WebBrowser.maybeCompleteAuthSession();
 
 export default function SignupScreen({ onBack, onSignedUp }: { onBack: () => void; onSignedUp: (role: string) => void }) {
   const { C, T } = useTheme();
@@ -22,6 +27,33 @@ export default function SignupScreen({ onBack, onSignedUp }: { onBack: () => voi
   const [usernameChecking, setUsernameChecking] = useState(false);
   const [loading, setLoading] = useState(false);
   const insets = useSafeAreaInsets();
+
+  // ─── GOOGLE AUTH SETUP ───
+  // PASTE YOUR WEB CLIENT ID HERE
+  const [request, response, promptAsync] = Google.useIdTokenAuthRequest({
+    clientId: 'YOUR_WEB_CLIENT_ID.apps.googleusercontent.com', 
+  });
+
+  useEffect(() => {
+    if (response?.type === 'success') {
+      const { id_token } = response.params;
+      handleGoogleSignup(id_token);
+    }
+  }, [response]);
+
+  async function handleGoogleSignup(idToken: string) {
+    setLoading(true);
+    try {
+      const res = await api.post('/api/auth/google', { idToken });
+      await saveToken(res.data.token);
+      await saveUser(res.data.user);
+      onSignedUp(res.data.user.role);
+    } catch (err: any) {
+      Alert.alert("Google Signup Failed", err?.response?.data?.error || err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   async function checkUsername(u: string) {
     if (u.length < 3) { setUsernameOk(null); return; }
@@ -58,12 +90,29 @@ export default function SignupScreen({ onBack, onSignedUp }: { onBack: () => voi
     if (password.length < 8) return Alert.alert("Weak password", "Use at least 8 characters.");
     if (password !== confirmPassword) return Alert.alert("Passwords differ", "Please make both passwords identical.");
     if (usernameOk === false) return Alert.alert("Username taken", "Please choose a different username.");
+    
     setLoading(true);
     try {
+      // 1. Upload image if selected
+      let finalImageUrl = "";
+      if (profilePic) {
+        const formData = new FormData();
+        formData.append("image", { uri: profilePic, name: "profile.jpg", type: "image/jpeg" } as any);
+        try {
+          const uploadRes = await api.post("/api/upload", formData, { headers: { "Content-Type": "multipart/form-data" } });
+          finalImageUrl = uploadRes.data.url; 
+        } catch (e) {
+          console.log("Image upload failed, continuing without it", e);
+        }
+      }
+
+      // 2. Register User (Note: If your backend accepts profilePic, add it here)
       await api.post("/api/auth/register", {
         email: email.trim(), username: username.trim(), name: name.trim(),
         phone: phone.trim() || undefined, password, role: "PATIENT",
       });
+      
+      // 3. Login
       const user = await login(email.trim(), password);
       onSignedUp(user.role);
     } catch (err: any) {
@@ -78,6 +127,7 @@ export default function SignupScreen({ onBack, onSignedUp }: { onBack: () => voi
       <Header title="Create account" subtitle="Join WaitWise to track live queues" onBack={onBack} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView contentContainerStyle={{ padding: S.lg, paddingBottom: insets.bottom + S.xxl }} keyboardShouldPersistTaps="handled">
+          
           <View style={{ alignItems: "center", marginVertical: S.lg }}>
             <Pressable onPress={showImageOptions} style={{
               width: 96, height: 96, borderRadius: 48, overflow: "hidden",
@@ -112,6 +162,27 @@ export default function SignupScreen({ onBack, onSignedUp }: { onBack: () => voi
           <Input label="Confirm password" value={confirmPassword} onChangeText={setConfirmPassword} secureTextEntry placeholder="Re-type your password" />
 
           <Button title="Create account" onPress={submit} loading={loading} style={{ marginTop: S.sm }} />
+
+          {/* ─── DIVIDER ─── */}
+          <View style={{ flexDirection: "row", alignItems: "center", marginVertical: S.lg }}>
+            <View style={{ flex: 1, height: 1, backgroundColor: C.border }} />
+            <Text style={[T.caption, { marginHorizontal: S.md, color: C.ink3 }]}>or</Text>
+            <View style={{ flex: 1, height: 1, backgroundColor: C.border }} />
+          </View>
+
+          {/* ─── GOOGLE BUTTON ─── */}
+          <Pressable 
+            onPress={() => promptAsync()} 
+            disabled={!request || loading}
+            style={{ 
+              backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, 
+              padding: 14, borderRadius: R.md, alignItems: "center", justifyContent: "center", 
+              flexDirection: "row", gap: 10, opacity: (!request || loading) ? 0.5 : 1
+            }}
+          >
+            <Ionicons name="logo-google" size={20} color="#DB4437" />
+            <Text style={[T.bodyStrong, { color: C.ink }]}>Continue with Google</Text>
+          </Pressable>
 
           <Pressable onPress={onBack} style={{ alignItems: "center", marginTop: S.xl }}>
             <Text style={T.caption}>

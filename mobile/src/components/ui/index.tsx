@@ -7,7 +7,7 @@ import { SafeAreaView, Edge } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "../../ThemeProvider";
 import { S, R } from "../../theme";
-import { LogoMark, LogoWordmark } from "./Logo";
+import { LogoWordmark } from "./Logo";
 
 export type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -57,49 +57,54 @@ export function ThemeToggle() {
   );
 }
 
+// Add this above the Header component
+function TextWordmark({ size = 22 }: { size?: number }) {
+  const { C } = useTheme();
+  return (
+    <Text style={{ fontSize: size, fontWeight: "800", letterSpacing: -0.8, color: C.ink }}>
+      Wait<Text style={{ color: "#079CFF" }}>Wise</Text>
+    </Text>
+  );
+}
+
+// Replace the Header component
 export function Header({
   brand, title, subtitle, onBack, right, compact,
 }: {
-  brand?: boolean; title: string; subtitle?: string;
+  brand?: boolean; title?: string; subtitle?: string;
   onBack?: () => void; right?: React.ReactNode; compact?: boolean;
 }) {
   const { C, T } = useTheme();
+  
   return (
     <View style={{
-      paddingHorizontal: S.lg, paddingTop: S.sm,
-      paddingBottom: compact ? S.md : S.lg,
+      paddingHorizontal: S.lg, 
+      paddingTop: S.sm,
+      paddingBottom: S.sm, // Kept tight!
       backgroundColor: C.surface,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: C.border,
     }}>
-      <View style={{ flexDirection: "row", alignItems: "center", minHeight: 40 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", minHeight: 44 }}>
         {onBack && <BackButton onPress={onBack} />}
         
-        {/* Compact Layout */}
-        {compact && (
-          <View style={{ flexDirection: "row", alignItems: "center", flex: 1, marginLeft: onBack ? 4 : 0, gap: 8 }}>
-            <LogoMark size={32} /> {/* This will be 32x32 */}
-            <View style={{ flex: 1 }}>
-              <Text style={T.h3} numberOfLines={1}>{title}</Text>
-              {subtitle && <Text style={[T.caption, { fontSize: 12 }]} numberOfLines={1}>{subtitle}</Text>}
-            </View>
-          </View>
-        )}
-        
-        <View style={{ flex: 1 }} />
-        {right}
-      </View>
-      
-      {/* Large Layout with LogoWordmark */}
-      {!compact && (
-        <View style={{ marginTop: S.xs }}>
+        {/* Left Side: Either the Brand or the Screen Title */}
+        <View style={{ flex: 1 }}>
           {brand ? (
-            <LogoWordmark width={160} /> // Pass width instead of size
-          ) : null}
-          <Text style={[T.h1, brand ? { marginTop: S.md } : null]}>{title}</Text>
-          {subtitle && <Text style={[T.caption, { marginTop: 2 }]}>{subtitle}</Text>}
+            <TextWordmark size={22} />
+          ) : (
+            <>
+              <Text style={[T.h3, { fontSize: compact ? 16 : 18 }]} numberOfLines={1}>{title}</Text>
+              {subtitle && <Text style={[T.caption, { fontSize: 11 }]} numberOfLines={1}>{subtitle}</Text>}
+            </>
+          )}
         </View>
-      )}
+        
+        {/* Right Side: Icons */}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: S.md }}>
+          {right}
+        </View>
+      </View>
     </View>
   );
 }

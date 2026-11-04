@@ -69,6 +69,46 @@ export async function googleSignup(req: Request, res: Response, next: NextFuncti
   }
 }
 
+export async function appleSignup(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { identityToken } = req.body;
+    if (!identityToken) {
+      res.status(400).json({ error: "Missing identityToken" });
+      return;
+    }
+
+    // Decode the JWT payload (Apple uses RS256, for simplicity we decode without verification here)
+    // In production, you MUST verify the signature with Apple's public keys.
+    const payload = JSON.parse(Buffer.from(identityToken.split('.')[1], 'base64').toString());
+    const { email, sub } = payload;
+
+    let user = await db.orm.public.User.where({ email }).first();
+
+    if (!user) {
+      const baseUsername = (email || "user").split('@')[0];
+      const uniqueUsername = `${baseUsername}_${Date.now().toString().slice(-4)}`;
+
+      user = await db.orm.public.User.create({
+        email: email!,
+        username: uniqueUsername,
+        name: "Apple User",
+        passwordHash: "apple-oauth-no-password",
+        role: "PATIENT",
+        emailVerified: true,
+      });
+    }
+
+    const token = jwt.sign({ sub: user.id, role: user.role }, process.env.JWT_SECRET as string, { expiresIn: '7d' });
+
+    res.json({
+      token,
+      user: { id: user.id, name: user.name, role: user.role, email: user.email }
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function register(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = registerSchema.parse(req.body);

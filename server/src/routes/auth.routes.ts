@@ -14,5 +14,6 @@ router.post("/otp/request", requireAuth, authController.requestOtp);
 router.post("/otp/confirm", requireAuth, authController.confirmOtp);
 router.post("/forgot-password", authController.forgotPassword);
 router.post("/reset-password", authController.resetPassword);
+router.post("/apple", authController.appleSignup);
 
 export default router;

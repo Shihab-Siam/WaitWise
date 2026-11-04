@@ -24,6 +24,7 @@ import ClinicLocationScreen from "./src/screens/ClinicLocationScreen";
 import AiAssistantScreen from "./src/screens/AiAssistantScreen";
 import ForgotPasswordScreen from "./src/screens/ForgotPasswordScreen";
 import { getToken, getUser, clearToken } from "./src/store/auth";
+import VerifyScreen from "./src/screens/VerifyScreen";
 
 const Stack = createNativeStackNavigator();
 
@@ -107,6 +108,7 @@ export default function App() {
 	<Stack.Screen name="Home">
 	  {({ navigation }) => (
 	    <PatientHomeScreen
+	      onVerify={() => navigation.navigate("Verify")}
 	      onLogout={logout}
 	      onBook={() => navigation.navigate("ClinicSearch" as never)}
 	      onOpenCommunity={() => navigation.navigate("Community" as never)}

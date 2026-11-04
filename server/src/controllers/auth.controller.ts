@@ -186,17 +186,15 @@ export async function checkUsername(req: Request, res: Response, next: NextFunct
 export async function requestOtp(req: Request, res: Response, next: NextFunction) {
   try {
     const user = (req as any).user;
-    const parsed = otpRequestSchema.parse(req.body);
-    const record = await authService.findUserById(user.sub);
-    if (!record) {
-      res.status(404).json({ error: "User not found" });
+    // We now just pass the type ("EMAIL" or "PHONE") directly
+    const { type } = req.body; 
+    
+    if (type !== "EMAIL" && type !== "PHONE") {
+      res.status(400).json({ error: "Invalid type" });
       return;
     }
 
-    const result =
-      parsed.channel === "EMAIL"
-        ? await verificationService.requestEmailOtp(record)
-        : await verificationService.requestPhoneOtp(record);
+    const result = await verificationService.requestOtp(user.sub, type);
     res.json(result);
   } catch (err) {
     next(err);
@@ -206,12 +204,14 @@ export async function requestOtp(req: Request, res: Response, next: NextFunction
 export async function confirmOtp(req: Request, res: Response, next: NextFunction) {
   try {
     const user = (req as any).user;
-    const parsed = otpConfirmSchema.parse(req.body);
-    const result = await verificationService.confirmOtp(
-      user.sub,
-      parsed.channel,
-      parsed.code
-    );
+    const { type, code } = req.body;
+
+    if (type !== "EMAIL" && type !== "PHONE") {
+      res.status(400).json({ error: "Invalid type" });
+      return;
+    }
+
+    const result = await verificationService.confirmOtp(user.sub, type, code);
     res.json(result);
   } catch (err) {
     next(err);

@@ -250,3 +250,5 @@ function TabItem({ icon, label, active, onPress }: { icon: any, label: string, a
     </Pressable>
   );
 }
+
+<Button title="Verify Account" onPress={() => navigation.navigate("Verify")} />

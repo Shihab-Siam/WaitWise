@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { View, Text, Alert, KeyboardAvoidingView, Platform, ScrollView } from "react-native";
+import { View, Text, Alert, KeyboardAvoidingView, Platform, ScrollView, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Screen, Header, Button, Input } from "../components/ui";
 import { requestPasswordReset, resetPassword } from "../api/auth";
@@ -13,15 +13,25 @@ export default function ForgotPasswordScreen({ onBack, onDone }: { onBack: () =>
   const [code, setCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [channel, setChannel] = useState<"EMAIL" | "PHONE">("EMAIL");
   const insets = useSafeAreaInsets();
 
   async function sendCode() {
-    if (!email.trim()) return Alert.alert("Missing", "Enter your email");
+    // 1. FIX: Strict email validation
+    if (channel === "EMAIL") {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(email.trim())) {
+        return Alert.alert("Invalid Email", "Please enter a valid email like example@gmail.com");
+      }
+    } else {
+      if (email.trim().length < 10) return Alert.alert("Invalid Phone", "Enter a valid phone number");
+    }
+
     setLoading(true);
     try {
-      await requestPasswordReset(email.trim());
+      await requestPasswordReset(email.trim(), channel); // Passing channel
       setStep("confirm");
-      Alert.alert("Code sent", "If that email exists, a 6-digit code was sent. Check your inbox.");
+      Alert.alert("Code sent", `If that ${channel === 'EMAIL' ? 'email' : 'phone'} exists, a 6-digit code was sent.`);
     } catch (err: any) {
       Alert.alert("Failed", err?.response?.data?.error || err.message);
     } finally { setLoading(false); }
@@ -43,36 +53,47 @@ export default function ForgotPasswordScreen({ onBack, onDone }: { onBack: () =>
     <Screen>
       <Header
         title="Reset your password"
-        subtitle={step === "request" ? "We'll email you a 6-digit code" : "Enter the code we sent you"}
+        subtitle={step === "request" ? "Choose how to receive your code" : "Enter the code we sent you"}
         onBack={onBack}
       />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView contentContainerStyle={{ padding: S.lg, paddingBottom: insets.bottom + S.xxl }} keyboardShouldPersistTaps="handled">
+          
+          {/* 2. FIX: The Toggle Buttons */}
+          {step === "request" && (
+            <View style={{ flexDirection: "row", gap: 10, marginBottom: 20 }}>
+              <Pressable onPress={() => setChannel("EMAIL")} style={{ flex: 1, padding: 12, backgroundColor: channel === "EMAIL" ? "#2563EB" : "#F3F4F6", borderRadius: 8, alignItems: "center" }}>
+                <Text style={{ color: channel === "EMAIL" ? "white" : "black", fontWeight: "600" }}>Email</Text>
+              </Pressable>
+              <Pressable onPress={() => setChannel("PHONE")} style={{ flex: 1, padding: 12, backgroundColor: channel === "PHONE" ? "#2563EB" : "#F3F4F6", borderRadius: 8, alignItems: "center" }}>
+                <Text style={{ color: channel === "PHONE" ? "white" : "black", fontWeight: "600" }}>Phone</Text>
+              </Pressable>
+            </View>
+          )}
+
           <Input
-            label="Email"
+            label={channel === "EMAIL" ? "Email" : "Phone Number"}
             value={email}
             onChangeText={setEmail}
             autoCapitalize="none"
-            keyboardType="email-address"
+            keyboardType={channel === "EMAIL" ? "email-address" : "phone-pad"}
             editable={step === "request"}
+            placeholder={channel === "EMAIL" ? "you@example.com" : "+8801700000000"}
           />
+          
           {step === "confirm" && (
             <>
               <Input label="6-digit code" value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} />
               <Input label="New password" value={newPassword} onChangeText={setNewPassword} secureTextEntry placeholder="At least 8 characters" />
             </>
           )}
+          
           <Button
             title={step === "request" ? "Send code" : "Reset password"}
             onPress={step === "request" ? sendCode : submitReset}
             loading={loading}
             style={{ marginTop: S.sm }}
           />
-          {step === "confirm" && (
-            <Text onPress={sendCode} style={[T.caption, { textAlign: "center", marginTop: S.lg }]}>
-              Resend code
-            </Text>
-          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </Screen>

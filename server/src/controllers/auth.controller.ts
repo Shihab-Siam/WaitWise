@@ -186,11 +186,10 @@ export async function checkUsername(req: Request, res: Response, next: NextFunct
 export async function requestOtp(req: Request, res: Response, next: NextFunction) {
   try {
     const user = (req as any).user;
-    // We now just pass the type ("EMAIL" or "PHONE") directly
-    const { type } = req.body; 
+    const { type } = req.body; // <-- Ensure we are reading 'type'
     
     if (type !== "EMAIL" && type !== "PHONE") {
-      res.status(400).json({ error: "Invalid type" });
+      res.status(400).json({ error: "Invalid type. Must be EMAIL or PHONE." });
       return;
     }
 
@@ -204,10 +203,10 @@ export async function requestOtp(req: Request, res: Response, next: NextFunction
 export async function confirmOtp(req: Request, res: Response, next: NextFunction) {
   try {
     const user = (req as any).user;
-    const { type, code } = req.body;
+    const { type, code } = req.body; // <-- Ensure we are reading 'type'
 
     if (type !== "EMAIL" && type !== "PHONE") {
-      res.status(400).json({ error: "Invalid type" });
+      res.status(400).json({ error: "Invalid type." });
       return;
     }
 

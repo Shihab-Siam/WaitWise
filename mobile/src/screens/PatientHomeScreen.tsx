@@ -3,7 +3,7 @@ import { View, Text, ScrollView, RefreshControl, ActivityIndicator, Pressable, S
 import { MotiView } from "moti";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { Screen, Badge, Card, EmptyState, ThemeToggle } from "../components/ui";
+import { Screen, Badge, Card, EmptyState, ThemeToggle, Button  } from "../components/ui";
 import { useTheme } from "../ThemeProvider";
 import { api } from "../api/client";
 import { getUser, StoredUser } from "../store/auth";

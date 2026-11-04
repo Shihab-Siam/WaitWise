@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { View, Text, Alert, KeyboardAvoidingView, Platform, ScrollView, Pressable } from "react-native";
-import { Screen, Header, Button, Input } from "../components/ui";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Screen, Header, Button, Input } from "../components/ui"; // <-- Make sure 'Button' is here
 import { api } from "../api/client";
 import { S } from "../theme";
 

@@ -3,7 +3,8 @@ import { View, Text, ScrollView, RefreshControl, ActivityIndicator, Pressable, S
 import { MotiView } from "moti";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { Screen, Badge, Card, EmptyState, ThemeToggle, Button  } from "../components/ui";
+import { Screen, Badge, Card, EmptyState, ThemeToggle } from "../components/ui";
+import { BottomTabBar } from "../components/ui/BottomTabBar";
 import { useTheme } from "../ThemeProvider";
 import { api } from "../api/client";
 import { getUser, StoredUser } from "../store/auth";
@@ -17,7 +18,6 @@ function formatMinutes(m: number) {
   const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h; 
   return `${h12}:${mm.toString().padStart(2, "0")} ${ampm}`; 
 }
-
 function fmtWait(m: number | null | undefined): string { 
   if (m == null) return "—"; 
   if (m <= 0) return "Now"; 
@@ -25,7 +25,6 @@ function fmtWait(m: number | null | undefined): string {
   if (m >= 60) { const h = Math.floor(m / 60), mm = m % 60; return mm ? `${h}h ${mm}m` : `${h}h`; } 
   return `${m}m`; 
 }
-
 function statusMeta(s: string) { 
   switch (s) { 
     case "COMPLETED": return { label: "Completed", variant: "success" as const }; 
@@ -39,8 +38,9 @@ function statusMeta(s: string) {
 }
 
 export default function PatientHomeScreen({
-  onLogout, onBook, onOpenCommunity, onOpenAppointment, onOpenSearch, onOpenMap, onOpenAi
+  navigation, onLogout, onBook, onOpenCommunity, onOpenAppointment, onOpenSearch, onOpenMap, onOpenAi
 }: {
+  navigation: any;
   onLogout: () => void; 
   onBook: () => void; 
   onOpenCommunity: () => void; 
@@ -55,6 +55,10 @@ export default function PatientHomeScreen({
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const insets = useSafeAreaInsets();
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<{ doctors: any[], clinics: any[] }>({ doctors: [], clinics: [] });
+  const [isSearching, setIsSearching] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -73,6 +77,27 @@ export default function PatientHomeScreen({
 
   useEffect(() => { (async () => { setUser(await getUser()); await load(); setLoading(false); })(); }, [load]);
   useEffect(() => { const t = setInterval(load, 5000); return () => clearInterval(t); }, [load]);
+  useEffect(() => {
+    if (!searchQuery.trim()) {
+      setSearchResults({ doctors: [], clinics: [] });
+      return;
+    }
+    const delay = setTimeout(async () => {
+      setIsSearching(true);
+      try {
+        const [docRes, clinRes] = await Promise.all([
+          api.get(`/api/search/doctors?q=${encodeURIComponent(searchQuery)}`),
+          api.get(`/api/search/clinics?q=${encodeURIComponent(searchQuery)}`)
+        ]);
+        setSearchResults({
+          doctors: docRes.data.data || [],
+          clinics: clinRes.data.data || []
+        });
+      } catch (err) { console.log("Search error", err); }
+      finally { setIsSearching(false); }
+    }, 400); // 400ms debounce
+    return () => clearTimeout(delay);
+  }, [searchQuery]);
 
   async function refresh() { setRefreshing(true); await load(); setRefreshing(false); }
   async function cancelAppointment(id: number) { try { await api.post(`/api/appointments/${id}/cancel`); await load(); } catch (e: any) { alert(e?.response?.data?.error || "Cancel failed"); } }
@@ -95,13 +120,37 @@ export default function PatientHomeScreen({
           </View>
         </View>
         
-        {/* SEARCH BAR */}
-        <Pressable onPress={onOpenSearch} style={{ paddingHorizontal: S.lg, paddingBottom: S.md }}>
-          <View style={{ backgroundColor: C.surfaceMuted, flexDirection: "row", alignItems: "center", paddingHorizontal: S.md, height: 40, borderRadius: R.full }}>
-            <Ionicons name="search" size={18} color={C.ink3} />
-            <Text style={{ color: C.ink3, fontSize: 14, marginLeft: S.sm }}>Search doctors, clinics, or specialties</Text>
+        {/* LIVE SEARCH DROPDOWN RESULTS */}
+        {searchQuery.trim().length > 0 && (
+          <View style={{ position: "absolute", top: 100, left: S.lg, right: S.lg, backgroundColor: C.surface, borderRadius: R.lg, borderWidth: 1, borderColor: C.border, elevation: 5, shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 8, maxHeight: 300 }}>
+            {isSearching ? (
+              <ActivityIndicator color={C.primary} style={{ padding: S.lg }} />
+            ) : searchResults.doctors.length === 0 && searchResults.clinics.length === 0 ? (
+              <Text style={[T.caption, { padding: S.lg, textAlign: "center" }]}>No results found.</Text>
+            ) : (
+              <ScrollView keyboardShouldPersistTaps="handled">
+                {searchResults.doctors.map((d) => (
+                  <Pressable key={`doc-${d.id}`} onPress={() => { Keyboard.dismiss(); setSearchQuery(""); onOpenSearch(); }} style={{ padding: S.md, borderBottomWidth: 1, borderBottomColor: C.border, flexDirection: "row", alignItems: "center", gap: S.sm }}>
+                    <Ionicons name="medkit-outline" size={20} color={C.primary} />
+                    <View>
+                      <Text style={T.bodyStrong}>{d.name}</Text>
+                      <Text style={T.caption}>{d.specialization}</Text>
+                    </View>
+                  </Pressable>
+                ))}
+                {searchResults.clinics.map((c) => (
+                  <Pressable key={`clin-${c.id}`} onPress={() => { Keyboard.dismiss(); setSearchQuery(""); onOpenSearch(); }} style={{ padding: S.md, borderBottomWidth: 1, borderBottomColor: C.border, flexDirection: "row", alignItems: "center", gap: S.sm }}>
+                    <Ionicons name="business-outline" size={20} color="#F59E0B" />
+                    <View>
+                      <Text style={T.bodyStrong}>{c.name}</Text>
+                      <Text style={T.caption}>{c.address}</Text>
+                    </View>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            )}
           </View>
-        </Pressable>
+        )}
       </View>
 
       <ScrollView
@@ -112,21 +161,11 @@ export default function PatientHomeScreen({
         
         {/* PROFILE AVATAR & GREETING */}
         <View style={{ flexDirection: "row", alignItems: "center", marginBottom: S.lg, gap: S.md }}>
-          <View style={{ 
-            width: 48, height: 48, borderRadius: 24, 
-            backgroundColor: C.primaryTint, 
-            alignItems: "center", justifyContent: "center",
-            overflow: "hidden" 
-          }}>
+          <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: C.primaryTint, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
             {(user as any)?.profilePicUrl ? (
-              <Image 
-                source={{ uri: (user as any).profilePicUrl }} 
-                style={{ width: "100%", height: "100%" }} 
-              />
+              <Image source={{ uri: (user as any).profilePicUrl }} style={{ width: "100%", height: "100%" }} />
             ) : (
-              <Text style={{ fontSize: 20, fontWeight: "700", color: C.primaryText }}>
-                {user?.name?.charAt(0).toUpperCase() ?? "U"}
-              </Text>
+              <Text style={{ fontSize: 20, fontWeight: "700", color: C.primaryText }}>{user?.name?.charAt(0).toUpperCase() ?? "U"}</Text>
             )}
           </View>
           <Text style={[T.h2]}>Hi, {user?.name?.split(" ")[0] ?? "there"}</Text>
@@ -164,7 +203,6 @@ export default function PatientHomeScreen({
                       <Badge label={st.label} variant={st.variant} dot />
                     </View>
 
-                    {/* PROFESSIONAL SHIFT LABEL - Using Icons instead of Emojis */}
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 6 }}>
                       <Ionicons name={isNight ? "moon-outline" : "sunny-outline"} size={13} color={C.ink3} />
                       <Text style={{ color: C.ink3, fontSize: 11 }}>
@@ -198,32 +236,8 @@ export default function PatientHomeScreen({
         )}
       </ScrollView>
 
-      {/* FLOATING AI BUTTON */}
-      <Pressable
-        onPress={onOpenAi}
-        style={({ pressed }) => [{
-          position: "absolute", bottom: 80 + insets.bottom, right: S.lg,
-          width: 60, height: 60, borderRadius: 30, 
-          backgroundColor: C.primary, alignItems: "center", justifyContent: "center",
-          shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 6, elevation: 5,
-          opacity: pressed ? 0.8 : 1,
-        }]}
-      >
-        <Ionicons name="sparkles" size={28} color={C.white} />
-      </Pressable>
-
-      {/* BOTTOM TAB BAR */}
-      <View style={{
-        position: "absolute", bottom: 0, left: 0, right: 0,
-        backgroundColor: C.surface, flexDirection: "row",
-        borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border,
-        paddingBottom: insets.bottom, height: 60 + insets.bottom,
-      }}>
-        <TabItem icon="home" label="Home" active={true} onPress={() => {}} />
-        <TabItem icon="search" label="Search" active={false} onPress={onOpenSearch} />
-        <TabItem icon="chatbubbles" label="Community" active={false} onPress={onOpenCommunity} />
-        <TabItem icon="person" label="Profile" active={false} onPress={() => Alert.alert("Profile", "Coming soon!")} />
-      </View>
+      {/* NEW SHARED BOTTOM TAB BAR */}
+      <BottomTabBar currentTab="Home" navigation={navigation} />
     </Screen>
   );
 }
@@ -239,16 +253,3 @@ function QuickAction({ icon, label, color, onPress }: { icon: any; label: string
     </Pressable>
   );
 }
-
-function TabItem({ icon, label, active, onPress }: { icon: any, label: string, active: boolean, onPress: () => void }) {
-  const { C } = useTheme();
-  const color = active ? C.primary : C.ink3;
-  return (
-    <Pressable onPress={onPress} style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 4 }}>
-      <Ionicons name={icon} size={24} color={color} />
-      <Text style={{ fontSize: 11, fontWeight: active ? "700" : "500", color }}>{label}</Text>
-    </Pressable>
-  );
-}
-
-<Button title="Verify Account" onPress={() => navigation.navigate("Verify")} />

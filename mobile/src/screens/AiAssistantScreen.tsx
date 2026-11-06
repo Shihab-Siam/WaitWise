@@ -4,33 +4,42 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MotiView } from "moti";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
-import * as FileSystem from "expo-file-system/legacy"; // FIXED: Use legacy API for base64 conversion
+import * as FileSystem from "expo-file-system/legacy";
 import { Screen, Header } from "../components/ui";
 import { askAssistant } from "../api/ai";
 import { S, R } from "../theme";
 import { useTheme } from "../ThemeProvider";
+import { useLanguage } from "../LanguageProvider";
 
 type Message = { id: string; from: "user" | "ai"; text: string; at: number };
 
 export default function AiAssistantScreen({
-  appointmentId, doctorName, distanceKm, driveMinutes, walkMinutes, onBack,
+  appointmentId, doctorName, distanceKm, driveMinutes, walkMinutes, onBack, openCamera,
 }: {
-  appointmentId: number; doctorName: string; distanceKm?: number; driveMinutes?: number; walkMinutes?: number; onBack: () => void;
+  appointmentId: number; doctorName: string; distanceKm?: number; driveMinutes?: number; walkMinutes?: number; openCamera?: boolean; onBack: () => void;
 }) {
+  const { t, lang } = useLanguage();
   const { C, T } = useTheme();
+  
+  // Use translation for welcome message
   const [messages, setMessages] = useState<Message[]>([
-    { id: "welcome", from: "ai", text: "Hi! I can help you time your visit, or you can take a photo of a prescription and I'll read it for you.", at: Date.now() },
+    { id: "welcome", from: "ai", text: t("aiWelcome"), at: Date.now() },
   ]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [isKeyboardVisible, setKeyboardVisible] = useState(false);
   
-  // Image states
   const [imageBase64, setImageBase64] = useState<string | null>(null);
   const [imageMime, setImageMime] = useState<string | null>(null);
 
   const scrollRef = useRef<ScrollView>(null);
   const insets = useSafeAreaInsets();
+
+  useEffect(() => {
+    if (openCamera) {
+      setTimeout(() => { takePhoto(); }, 500);
+    }
+  }, [openCamera]);
 
   useEffect(() => {
     const showSub = Keyboard.addListener("keyboardDidShow", () => setKeyboardVisible(true));
@@ -40,7 +49,6 @@ export default function AiAssistantScreen({
 
   useEffect(() => { setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100); }, [messages.length, sending]);
 
-  // --- CAMERA & GALLERY LOGIC ---
   async function processImageResult(result: ImagePicker.ImagePickerResult) {
     if (!result.canceled && result.assets[0]) {
       try {
@@ -49,8 +57,7 @@ export default function AiAssistantScreen({
         const base64 = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
         setImageBase64(base64);
       } catch (err) {
-        console.error("Image processing failed:", err);
-        Alert.alert("Error", "Could not process the image. Please try again.");
+        Alert.alert("Error", "Could not process the image.");
       }
     }
   }
@@ -58,13 +65,10 @@ export default function AiAssistantScreen({
   async function takePhoto() {
     try {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
-      if (!permission.granted) {
-        return Alert.alert("Permission Denied", "We need camera access to take a photo of your prescription.");
-      }
+      if (!permission.granted) return Alert.alert("Permission Denied", "We need camera access.");
       const result = await ImagePicker.launchCameraAsync({ quality: 0.5 });
       await processImageResult(result);
     } catch (err) {
-      console.error("Camera failed:", err);
       Alert.alert("Error", "Failed to open camera.");
     }
   }
@@ -72,22 +76,18 @@ export default function AiAssistantScreen({
   async function pickFromGallery() {
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
-        return Alert.alert("Permission Denied", "We need gallery access to pick an image.");
-      }
-      // FIXED: Use ['images'] instead of the deprecated MediaTypeOptions.Images
+      if (!permission.granted) return Alert.alert("Permission Denied", "We need gallery access.");
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.5 });
       await processImageResult(result);
     } catch (err) {
-      console.error("Gallery failed:", err);
       Alert.alert("Error", "Failed to open gallery.");
     }
   }
 
   function showImageOptions() {
     Alert.alert(
-      "Upload Prescription",
-      "Take a clear photo of the prescription",
+      t("aiPrescriptionAttached"), // Reusing translation for title
+      "Upload a clear photo",
       [
         { text: "Take Photo", onPress: takePhoto },
         { text: "Choose from Gallery", onPress: pickFromGallery },
@@ -96,12 +96,11 @@ export default function AiAssistantScreen({
     );
   }
 
-  // --- SEND MESSAGE LOGIC ---
   async function send() {
     const q = input.trim();
     if ((!q && !imageBase64) || sending) return;
 
-    const displayText = q || (imageBase64 ? "📷 [Prescription Photo Attached]" : "");
+    const displayText = q || `📷 [${t("aiPrescriptionAttached")}]`;
     
     setInput("");
     setMessages((p) => [...p, { id: `u-${Date.now()}`, from: "user", text: displayText, at: Date.now() }]);
@@ -115,12 +114,13 @@ export default function AiAssistantScreen({
         driveMinutes, 
         walkMinutes,
         imageBase64,
-        imageMimeType: imageMime
+        imageMimeType: imageMime,
+        language: lang // FIXED: Added comma above and passed lang
       });
       setMessages((p) => [...p, { id: `a-${Date.now()}`, from: "ai", text: answer, at: Date.now() }]);
     } catch (err: any) {
       const msg = err?.response?.data?.error || err.message || "Something went wrong";
-      setMessages((p) => [...p, { id: `e-${Date.now()}`, from: "ai", text: `Sorry, I couldn't respond: ${msg}`, at: Date.now() }]);
+      setMessages((p) => [...p, { id: `e-${Date.now()}`, from: "ai", text: `Sorry: ${msg}`, at: Date.now() }]);
     } finally { 
       setSending(false); 
       setImageBase64(null);
@@ -128,11 +128,12 @@ export default function AiAssistantScreen({
     }
   }
 
-  const suggestions = ["Should I leave now?", "When should I head out?", "Read this prescription."];
+  // Use translations for suggestions
+  const suggestions = [t("aiSug1"), t("aiSug2"), t("aiSug3")];
 
   return (
     <Screen edges={["top"]}>
-      <Header compact title="WaitWise Assistant" subtitle={`About ${doctorName}`} onBack={onBack} />
+      <Header compact title={t("aiTitle")} subtitle={`About ${doctorName}`} onBack={onBack} />
       
       <KeyboardAvoidingView 
         style={{ flex: 1, backgroundColor: C.bg }} 
@@ -173,7 +174,7 @@ export default function AiAssistantScreen({
                 flexDirection: "row", alignItems: "center", gap: S.sm,
               }}>
                 <ActivityIndicator size="small" color={C.primary} />
-                <Text style={T.caption}>Analyzing...</Text>
+                <Text style={T.caption}>{t("aiAnalyzing")}</Text>
               </View>
             </View>
           )}
@@ -201,7 +202,7 @@ export default function AiAssistantScreen({
         {imageBase64 && (
           <View style={{ padding: S.sm, backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.border, flexDirection: "row", alignItems: "center", gap: S.md }}>
              <Image source={{ uri: `data:image/jpeg;base64,${imageBase64}` }} style={{ width: 50, height: 50, borderRadius: 8 }} />
-             <Text style={{ flex: 1, fontSize: 12, color: C.ink2 }}>Prescription attached</Text>
+             <Text style={{ flex: 1, fontSize: 12, color: C.ink2 }}>{t("aiPrescriptionAttached")}</Text>
              <Pressable onPress={() => setImageBase64(null)} style={{ padding: 8 }}>
                <Ionicons name="close-circle" size={24} color={C.danger} />
              </Pressable>
@@ -222,7 +223,7 @@ export default function AiAssistantScreen({
           <TextInput
             value={input}
             onChangeText={setInput}
-            placeholder="Ask or upload prescription..."
+            placeholder={t("aiPlaceholder")}
             placeholderTextColor={C.ink3}
             multiline
             style={{

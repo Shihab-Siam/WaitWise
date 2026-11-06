@@ -55,7 +55,9 @@ app.use("/api/announcements", announcementRoutes);
 app.use(errorHandler);
 app.use("/api/ai", aiRoutes);
 app.use("/api/upload", uploadRoutes);
-
+app.use("/api/clips", clipsRoutes);
+app.use("/api/records", recordsRoutes);
+app.use("/api/profile", profileRoutes);
 
 const PORT = Number(process.env.PORT) || 5000;
 

@@ -5,6 +5,7 @@ import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ThemeProvider } from "./src/ThemeProvider";
+import { LanguageProvider } from "./src/LanguageProvider";
 
 import NotificationListener from "./src/components/common/NotificationListener";
 import LoginScreen from "./src/screens/LoginScreen";
@@ -25,6 +26,9 @@ import AiAssistantScreen from "./src/screens/AiAssistantScreen";
 import ForgotPasswordScreen from "./src/screens/ForgotPasswordScreen";
 import { getToken, getUser, clearToken } from "./src/store/auth";
 import VerifyScreen from "./src/screens/VerifyScreen";
+import ClipsScreen from "./src/screens/ClipsScreen";
+import MoreScreen from "./src/screens/MoreScreen";
+import ProfileScreen from "./src/screens/ProfileScreen";
 
 const Stack = createNativeStackNavigator();
 
@@ -51,6 +55,7 @@ export default function App() {
   const isStaff = role === "STAFF" || role === "ADMIN";
 
   return (
+  <LanguageProvider>
    <ThemeProvider>
     <SafeAreaProvider>
       <NavigationContainer>
@@ -108,7 +113,7 @@ export default function App() {
 	<Stack.Screen name="Home">
 	  {({ navigation }) => (
 	    <PatientHomeScreen
-	      onVerify={() => navigation.navigate("Verify")}
+	      navigation={navigation} 
 	      onLogout={logout}
 	      onBook={() => navigation.navigate("ClinicSearch" as never)}
 	      onOpenCommunity={() => navigation.navigate("Community" as never)}
@@ -119,8 +124,33 @@ export default function App() {
 	      onOpenMap={() => navigation.navigate("ClinicMap" as never)}
 	      onOpenAi={() =>
 	        navigation.navigate("AiAssistant" as never, { appointmentId: 0 } as never)
-	      }
+	      }                                     // <-- ADD THIS CLOSING BRACKET
+	      onOpenVerify={() => navigation.navigate("Verify" as never)} 
 	    />
+	  )}
+	</Stack.Screen>
+
+	<Stack.Screen name="Clips">
+	  {({ navigation }) => (
+	    <ClipsScreen navigation={navigation} />
+	  )}
+	</Stack.Screen>
+
+	<Stack.Screen name="More">
+	  {({ navigation }) => (
+	    <MoreScreen navigation={navigation} onLogout={logout} />
+	  )}
+	</Stack.Screen>
+
+	<Stack.Screen name="Profile">
+	  {({ navigation }) => (
+	    <ProfileScreen navigation={navigation} />
+	  )}
+	</Stack.Screen>
+
+	<Stack.Screen name="Verify">
+	  {({ navigation }) => (
+	    <VerifyScreen onBack={() => navigation.goBack()} />
 	  )}
 	</Stack.Screen>
 
@@ -203,6 +233,7 @@ export default function App() {
                 {({ navigation, route }) => (
                   <AiAssistantScreen
                     appointmentId={(route.params as any).appointmentId}
+	            openCamera={(route.params as any).openCamera}
                     doctorName="your doctor"
                     onBack={() => navigation.goBack()}
                   />
@@ -259,5 +290,6 @@ export default function App() {
       </NavigationContainer>
     </SafeAreaProvider>
    </ThemeProvider>
+  </LanguageProvider>
   );
 }

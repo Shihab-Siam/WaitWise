@@ -20,10 +20,18 @@ async function callGemini(
   userQuestion: string,
   ctx: AssistantContext,
   imageBase64?: string,
-  imageMimeType?: string
+  imageMimeType?: string,
+  language: "en" | "bn" = "en"
 ): Promise<string> {
   const lines: string[] = [];
   lines.push("You are WaitWise, a friendly assistant for patients waiting in a clinic queue in Bangladesh.");
+  
+  if (language === "bn") {
+    lines.push("IMPORTANT: You MUST respond in Bengali (Bangla). Do not use English.");
+  } else {
+    lines.push("IMPORTANT: You MUST respond in English.");
+  }
+
   lines.push("");
   lines.push("Your job is to help patients decide WHEN to leave home so they arrive around when their turn is called, OR to help them read an uploaded prescription.");
   lines.push("");
@@ -46,10 +54,8 @@ async function callGemini(
 
   const systemPrompt = lines.join("\n");
 
-  // Build the parts array for Gemini
   const parts: any[] = [{ text: systemPrompt + "\n\nPATIENT ASKS: " + userQuestion }];
   
-  // Add the image if provided
   if (imageBase64 && imageMimeType) {
     parts.push({
       inlineData: {
@@ -62,7 +68,7 @@ async function callGemini(
   const body = {
     contents: [{ role: "user", parts }],
     generationConfig: {
-      temperature: 0.4, // Lowered slightly for more accurate medical transcription
+      temperature: 0.4,
       maxOutputTokens: 2000,
     },
   };
@@ -86,21 +92,36 @@ async function callGemini(
   return String(text).trim();
 }
 
-function ruleBasedFallback(userQuestion: string, ctx: AssistantContext, hasImage: boolean): string {
+function ruleBasedFallback(userQuestion: string, ctx: AssistantContext, hasImage: boolean, language: "en" | "bn"): string {
   if (hasImage) {
-    return "I'm having trouble reading the image right now. Please show the prescription to your pharmacist or doctor when you arrive.";
+    return language === "bn" 
+      ? "আমি এই মুহূর্তে ছবিটি পড়তে পারছি না। অনুগ্রহ করে আপনার ফার্মাসিস্ট বা ডাক্তারকে দেখান।" 
+      : "I'm having trouble reading the image right now. Please show the prescription to your pharmacist or doctor.";
   }
   
   const ahead = ctx.peopleAhead;
   const wait = ctx.predictedMinutes;
   const drive = ctx.driveMinutes;
 
+  if (language === "bn") {
+     const parts: string[] = [];
+     if (ahead === 0) parts.push("আপনি লাইনে পরবর্তী।");
+     else parts.push("আপনার সামনে " + ahead + " জন রোগী আছে।");
+     if (wait > 0) parts.push("আনুমানিক অপেক্ষার সময় " + wait + " মিনিট।");
+     if (drive != null) {
+        const buffer = Math.max(0, wait - drive - 5);
+        if (buffer <= 5) parts.push("সময়মতো পৌঁছাতে আপনার এখনই রওনা হওয়া উচিত।");
+        else parts.push("আপনি আরও " + buffer + " মিনিট অপেক্ষা করতে পারেন।");
+     } else {
+        parts.push("অনুগ্রহ করে কিছুক্ষণ পর আবার চেক করুন।");
+     }
+     return parts.join(" ");
+  }
+
   const parts: string[] = [];
   if (ahead === 0) parts.push("You are next in the queue.");
   else parts.push("There are " + ahead + " patients ahead of you.");
-
   if (wait > 0) parts.push("Expected wait is about " + wait + " minutes.");
-
   if (drive != null) {
     const buffer = Math.max(0, wait - drive - 5);
     if (buffer <= 5) parts.push("You should leave now to arrive on time.");
@@ -108,7 +129,6 @@ function ruleBasedFallback(userQuestion: string, ctx: AssistantContext, hasImage
   } else {
     parts.push("Check the queue status again shortly.");
   }
-
   return parts.join(" ");
 }
 
@@ -116,16 +136,17 @@ export async function askAssistant(
   userQuestion: string,
   ctx: AssistantContext,
   imageBase64?: string,
-  imageMimeType?: string
+  imageMimeType?: string,
+  language: "en" | "bn" = "en"
 ): Promise<string> {
   if (!GEMINI_API_KEY) {
-    return ruleBasedFallback(userQuestion, ctx, !!imageBase64);
+    return ruleBasedFallback(userQuestion, ctx, !!imageBase64, language);
   }
 
   try {
-    return await callGemini(userQuestion, ctx, imageBase64, imageMimeType);
+    return await callGemini(userQuestion, ctx, imageBase64, imageMimeType, language);
   } catch (err: any) {
     console.log("[ai] failed:", err.message);
-    return ruleBasedFallback(userQuestion, ctx, !!imageBase64);
+    return ruleBasedFallback(userQuestion, ctx, !!imageBase64, language);
   }
 }

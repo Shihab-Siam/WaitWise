@@ -82,6 +82,14 @@ model User {
   role          UserRole @default(PATIENT)
   emailVerified Boolean  @default(false)
   phoneVerified Boolean  @default(false)
+  
+  // NEW: Profile & Health Information fields
+  gender        String?
+  dateOfBirth   DateTime?
+  bloodGroup    String?
+  height        Float?
+  weight        Float?
+
   createdAt     temporal.createdAt()
   updatedAt     temporal.updatedAt()
 
@@ -96,6 +104,10 @@ model User {
   verifications    Verification[]
   staffAssignments StaffAssignment[]
   notifications    Notification[]
+  
+  // NEW: Relationships for health records and clips
+  medicalRecords   MedicalRecord[]
+  healthClips      HealthClip[]
 }
 
 // ─── Clinic ───────────────────────────────────────────────────
@@ -289,6 +301,36 @@ model Announcement {
   author User   @relation(fields: [authorId], references: [id])
 }
 
+// ─── NEW: HealthClip (Medical Clips for Patients) ─────────────
+
+model HealthClip {
+  id           Int      @id @default(autoincrement())
+  title        String
+  description  String?
+  videoUrl     String   // YouTube or external link
+  thumbnailUrl String?
+  authorId     Int      // The Staff/Admin who uploaded it
+  createdAt    temporal.createdAt()
+  updatedAt    temporal.updatedAt()
+
+  author User @relation(fields: [authorId], references: [id])
+}
+
+// ─── NEW: MedicalRecord (Scanned Prescriptions / History) ─────
+
+model MedicalRecord {
+  id            Int      @id @default(autoincrement())
+  userId        Int
+  title         String   // e.g., "Prescription from Dr. Haider"
+  imageUrl      String?  // URL of the uploaded image
+  extractedText String?  // The text transcribed by the AI
+  doctorName    String?
+  recordDate    DateTime @default(now())
+  createdAt     temporal.createdAt()
+
+  user User @relation(fields: [userId], references: [id])
+}
+
 // ─── Community: Post / Comment / Reaction / Rating ────────────
 
 model Post {
@@ -374,7 +416,6 @@ model Verification {
 }
 
 // ─── Notification ─────────────────────────────────────────────
-
 
 model Notification {
   id            Int      @id @default(autoincrement())

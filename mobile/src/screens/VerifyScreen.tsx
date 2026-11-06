@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { View, Text, Alert, KeyboardAvoidingView, Platform, ScrollView, Pressable } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Screen, Header, Button, Input } from "../components/ui"; // <-- Make sure 'Button' is here
+import { Screen, Header, Button, Input } from "../components/ui";
 import { api } from "../api/client";
 import { S } from "../theme";
 
@@ -17,14 +16,15 @@ export default function VerifyScreen({ onBack }: { onBack: () => void }) {
     try {
       const { data } = await api.post("/api/auth/otp/request", { type });
       
-      if (data.sent) {
-        Alert.alert("Success", `Code sent via ${type}. Check your ${type === "EMAIL" ? "inbox" : "messages"}.`);
-      } else {
-        // FAIL-SAFE TRIGGERED
+      // If the backend returns the code (because email/SMS failed), show it!
+      if (data.devOtp) {
         setDemoCode(data.devOtp);
-        Alert.alert("Demo Mode", `${type} failed to send (provider limit). Use the code shown on screen.`);
+        Alert.alert("Demo Mode", `Provider failed. Use the code on screen.`);
+      } else {
+        Alert.alert("Success", `Code sent via ${type}. Check your ${type === "EMAIL" ? "inbox" : "messages"}.`);
       }
     } catch (err: any) {
+      // If the backend threw an error (e.g. "No phone on file"), show it
       Alert.alert("Error", err?.response?.data?.error || err.message);
     } finally {
       setLoading(false);
@@ -61,10 +61,11 @@ export default function VerifyScreen({ onBack }: { onBack: () => void }) {
 
           <Button title={`Send ${type} Code`} onPress={sendCode} loading={loading} />
 
+          {/* THE MAGIC FALLBACK BOX */}
           {demoCode && (
-            <View style={{ padding: 16, backgroundColor: "#FEF3C7", borderRadius: 8, marginTop: 20, alignItems: "center" }}>
+            <View style={{ padding: 16, backgroundColor: "#FEF3C7", borderRadius: 8, marginTop: 20, alignItems: "center", borderWidth: 1, borderColor: "#F59E0B" }}>
               <Text style={{ color: "#92400E", fontWeight: "bold" }}>PROVIDER FAILED (Demo Fallback)</Text>
-              <Text style={{ fontSize: 24, fontWeight: "bold", color: "#92400E", marginTop: 8 }}>{demoCode}</Text>
+              <Text style={{ fontSize: 32, fontWeight: "bold", color: "#92400E", marginTop: 8, letterSpacing: 4 }}>{demoCode}</Text>
             </View>
           )}
 

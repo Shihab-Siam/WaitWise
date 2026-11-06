@@ -12,6 +12,7 @@ const askSchema = z.object({
   walkMinutes: z.number().optional(),
   imageBase64: z.string().optional(),
   imageMimeType: z.string().optional(),
+  language: z.enum(["en", "bn"]).default("en"),
 });
 
 export async function ask(req: Request, res: Response, next: NextFunction) {
@@ -31,7 +32,6 @@ export async function ask(req: Request, res: Response, next: NextFunction) {
 
     if (!doctor || !clinic || !patient) { res.status(404).json({ error: "Missing related data" }); return; }
 
-    // Compute queue context
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const todayMs = today.getTime();
@@ -65,7 +65,8 @@ export async function ask(req: Request, res: Response, next: NextFunction) {
           currentTime: new Date().toLocaleString("en-US", { hour: "numeric", minute: "2-digit", hour12: true }),
         },
         parsed.imageBase64,
-        parsed.imageMimeType
+        parsed.imageMimeType,
+        parsed.language
       );
 
       res.json({ answer: response });
@@ -76,7 +77,6 @@ export async function ask(req: Request, res: Response, next: NextFunction) {
         fallbackText += `Your drive takes ${parsed.driveMinutes} minutes. `;
         fallbackText += (parsed.driveMinutes + 10 < waitMins) ? "You have plenty of time." : "You should leave soon.";
       }
-      if (parsed.imageBase64) fallbackText = "I'm having trouble reading the image right now. Please confirm with your doctor.";
       res.json({ answer: fallbackText });
     }
   } catch (err) {

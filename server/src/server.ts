@@ -17,6 +17,9 @@ import aiRoutes from "./routes/ai.routes.ts";
 import { errorHandler } from "./middleware/error.middleware.ts";
 import { initSocket } from "./socket/index.ts";
 import uploadRoutes from "./routes/upload.routes.ts";
+import clipsRoutes from "./routes/clips.routes.ts";
+import recordsRoutes from "./routes/records.routes.ts";
+import profileRoutes from "./routes/profile.routes.ts";
 
 dotenv.config();
 

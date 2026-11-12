@@ -63,7 +63,7 @@ export default function AppointmentConfirmScreen({
           <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: C.successTint, alignItems: "center", justifyContent: "center", marginBottom: S.md }}>
             <Ionicons name="checkmark" size={26} color={C.success} />
           </View>
-          <Text style={T.h1}>Appointment confirmed</Text>
+          <Text style={T.h1}>{t("appointmentConfirmed")}</Text>
           <Text style={[T.caption, { marginTop: 4 }]}>{appointment.clinic?.name}</Text>
         </MotiView>
 
@@ -82,7 +82,7 @@ export default function AppointmentConfirmScreen({
 	  }}
 	>
 	  <Text style={{ color: "rgba(255,255,255,0.8)", fontSize: 11, fontWeight: "700", letterSpacing: 1.2, textTransform: "uppercase" }}>
-	    Your token
+	    {t("yourToken")}
 	  </Text>
 	  <Text style={{
 	    color: "#FFFFFF",
@@ -115,11 +115,11 @@ export default function AppointmentConfirmScreen({
         </LinearGradient>
 
         <Card style={{ marginBottom: S.md }}>
-          <Text style={T.micro}>Status</Text>
+          <Text style={T.micro}>{t("status")}</Text>
           <Text style={[T.h2, { color: C.primaryText, marginTop: 4 }]}>
             {appointment.liveStatus || appointment.status}
           </Text>
-          <Text style={[T.caption, { marginTop: 4 }]}>Delay · {formatDelay(appointment.delaySeconds)}</Text>
+          <Text style={[T.caption, { marginTop: 4 }]}>{t("delay")} · {formatDelay(appointment.delaySeconds)}</Text>
           {appointment.position && appointment.totalForDay && (
             <Text style={[T.caption, { marginTop: 2 }]}>Position {appointment.position} of {appointment.totalForDay} today</Text>
           )}
@@ -127,22 +127,22 @@ export default function AppointmentConfirmScreen({
 
         {prediction?.prediction && conf && (
           <Card style={{ marginBottom: S.md }}>
-            <Text style={T.micro}>Estimated wait</Text>
+            <Text style={T.micro}>{t("estimatedWait")}</Text>
             <Text style={[T.display, { marginTop: 4 }]}>
               {prediction.prediction.predictedMinutes >= 60
                 ? `${Math.floor(prediction.prediction.predictedMinutes / 60)}h ${prediction.prediction.predictedMinutes % 60}m`
                 : `~${prediction.prediction.predictedMinutes} min`}
             </Text>
             <Text style={[T.caption, { marginTop: 4, marginBottom: S.md }]}>
-              Range: {prediction.prediction.predictedRangeMinutes[0]}–{prediction.prediction.predictedRangeMinutes[1]} min
+              {t("range")}: {prediction.prediction.predictedRangeMinutes[0]}–{prediction.prediction.predictedRangeMinutes[1]} min
             </Text>
-            <Badge label={`${Math.round(prediction.prediction.confidence * 100)}% confidence · ${conf.label}`} variant={conf.variant} dot />
+            <Badge label={`${Math.round(prediction.prediction.confidence * 100)}% ${t("confidence")} · ${conf.label}`} variant={conf.variant} dot />
           </Card>
         )}
 
-        <Button title="View live queue" icon="pulse" onPress={() => appointment?.doctor?.id && onViewQueue(appointment.doctor.id)} style={{ marginBottom: S.sm }} />
+        <Button title={t("viewLiveQueue")} icon="pulse" onPress={() => appointment?.doctor?.id && onViewQueue(appointment.doctor.id)} style={{ marginBottom: S.sm }} />
         <Button title="Ask should I go now?" icon="sparkles-outline" onPress={onOpenAi} style={{ marginBottom: S.sm }} />
-        <Button title="Back to home" variant="secondary" onPress={onDone} />
+        <Button title={t("backToHome")} variant="secondary" onPress={onDone} />
       </ScrollView>
     </Screen>
   );

@@ -9,6 +9,7 @@ import { getToken } from "../store/auth";
 import { SOCKET_URL } from "../config";
 import { listPosts, createPost, PostSummary } from "../api/community";
 import { S, R } from "../theme";
+import { useLanguage } from "../LanguageProvider";
 
 export default function CommunityScreen({ onOpenPost, onBack }: { onOpenPost: (id: number) => void; onBack: () => void }) {
   const { C, T } = useTheme();
@@ -18,8 +19,8 @@ export default function CommunityScreen({ onOpenPost, onBack }: { onOpenPost: (i
   const [totalPages, setTotalPages] = useState(1);
   const [draft, setDraft] = useState("");
   const [posting, setPosting] = useState(false);
+  const { t } = useLanguage();
   
-  // THIS WAS MISSING!
   const [refreshing, setRefreshing] = useState(false); 
   
   const insets = useSafeAreaInsets();
@@ -76,13 +77,13 @@ export default function CommunityScreen({ onOpenPost, onBack }: { onOpenPost: (i
 
   return (
     <Screen>
-      <Header title="Community" subtitle="Share updates with other patients" onBack={onBack} />
+      <Header title={t("community")} subtitle="Share updates with other patients" onBack={onBack} />
 
       <View style={{ padding: S.lg, backgroundColor: C.surface, borderBottomWidth: 1, borderBottomColor: C.border }}>
         <TextInput
           value={draft}
           onChangeText={setDraft}
-          placeholder="Share an update…"
+          placeholder={t("shareUpdate")}
           placeholderTextColor={C.ink3}
           multiline
           style={{
@@ -90,7 +91,7 @@ export default function CommunityScreen({ onOpenPost, onBack }: { onOpenPost: (i
             minHeight: 60, textAlignVertical: "top", color: C.ink, fontSize: 15,
           }}
         />
-        <Button title="Post" onPress={handleCreate} loading={posting} disabled={!draft.trim()} style={{ marginTop: S.sm, height: 44 }} />
+        <Button title={t("post")} onPress={handleCreate} loading={posting} disabled={!draft.trim()} style={{ marginTop: S.sm, height: 44 }} />
       </View>
 
       <FlatList
@@ -102,7 +103,7 @@ export default function CommunityScreen({ onOpenPost, onBack }: { onOpenPost: (i
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.primary} />}
         ListEmptyComponent={
           loading ? <ActivityIndicator color={C.primary} style={{ marginTop: S.xxxl }} /> : 
-          <EmptyState icon="chatbubbles-outline" title="No posts yet" description="Be the first to share an update." />
+          <EmptyState icon="chatbubbles-outline" title={t("noPostsYet")} description={t("beFirst")} />
         }
         ListFooterComponent={
           !loading && posts.length > 0 ? (

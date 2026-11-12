@@ -110,7 +110,7 @@ export default function PostDetailScreen({ postId, onBack }: { postId: number; o
             </Pressable>
           </View>
 
-          <Text style={[T.caption, { marginBottom: S.sm }]}>Rate this post</Text>
+          <Text style={[T.caption, { marginBottom: S.sm }]}>{t("ratePost")}</Text>
           <View style={{ flexDirection: "row", gap: S.sm }}>
             {[1, 2, 3, 4, 5].map((n) => (
               <Pressable key={n} onPress={() => ratePost(postId, n)} style={starBtn}>
@@ -121,7 +121,7 @@ export default function PostDetailScreen({ postId, onBack }: { postId: number; o
           </View>
         </Card>
 
-        <Text style={[T.micro, { marginBottom: S.md }]}>Comments · {post.comments.length}</Text>
+        <Text style={[T.micro, { marginBottom: S.md }]}>{t("comments")} · {post.comments.length}</Text>
 
         {post.comments.map((c) => (
           <Card key={c.id} style={{ marginBottom: S.sm }}>
@@ -144,7 +144,7 @@ export default function PostDetailScreen({ postId, onBack }: { postId: number; o
           <TextInput
             value={draft}
             onChangeText={setDraft}
-            placeholder="Write a comment…"
+            placeholder={t("writeComment")}
             placeholderTextColor={C.ink3}
             multiline
             style={{ backgroundColor: C.surfaceMuted, borderRadius: R.md, padding: S.md, minHeight: 60, textAlignVertical: "top", color: C.ink }}

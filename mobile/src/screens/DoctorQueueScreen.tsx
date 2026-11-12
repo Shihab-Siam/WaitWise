@@ -39,8 +39,8 @@ export default function DoctorQueueScreen({ doctorId, onBack }: { doctorId: numb
   useEffect(() => { const t = setInterval(load, 5000); return () => clearInterval(t); }, [load]);
   async function refresh() { setRefreshing(true); await load(); setRefreshing(false); }
 
-  if (loading) return <Screen><Header title="Live queue" onBack={onBack} /><ActivityIndicator style={{ marginTop: S.xxxl }} color={C.primary} /></Screen>;
-  if (!data) return <Screen><Header title="Live queue" onBack={onBack} /><Text style={{ padding: S.xxl }}>Queue not available.</Text></Screen>;
+  if (loading) return <Screen><Header title={t("liveQueue")} onBack={onBack} /><ActivityIndicator style={{ marginTop: S.xxxl }} color={C.primary} /></Screen>;
+  if (!data) return <Screen><Header title={t("liveQueue")} onBack={onBack} /><Text style={{ padding: S.xxl }}>Queue not available.</Text></Screen>;
 
   const myToken = data.tokens.find((t) => t.isMe);
   const myShift = (myToken as any)?.shift;
@@ -62,7 +62,7 @@ export default function DoctorQueueScreen({ doctorId, onBack }: { doctorId: numb
       >
         {myToken && myToken.delaySeconds !== undefined && (
           <Card style={{ marginBottom: S.lg }}>
-            <Text style={T.micro}>Your token</Text>
+            <Text style={T.micro}>{t("yourToken")}</Text>
             <Text style={{ fontSize: 40, lineHeight: 46, fontWeight: "700", color: C.primary, marginTop: 4, fontVariant: ["tabular-nums"] }}>
               #{myToken.tokenNumber}
             </Text>
@@ -72,7 +72,7 @@ export default function DoctorQueueScreen({ doctorId, onBack }: { doctorId: numb
         )}
 
         <Text style={[T.micro, { marginBottom: S.md }]}>
-          Ahead of you · {Math.max(0, visible.length - 1)} {visible.length - 1 === 1 ? "token" : "tokens"}
+          {t("aheadOfYou")} · {Math.max(0, visible.length - 1)} {visible.length - 1 === 1 ? "token" : "tokens"}
         </Text>
 
         {visible.map((t) => {
@@ -96,7 +96,7 @@ export default function DoctorQueueScreen({ doctorId, onBack }: { doctorId: numb
         })}
 
         <Text style={[T.caption, { textAlign: "center", marginTop: S.xl, fontStyle: "italic" }]}>
-          Wait wisely, not blindly.
+          {t("waitWiselyText")}
         </Text>
       </ScrollView>
     </Screen>

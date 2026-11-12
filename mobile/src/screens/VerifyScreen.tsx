@@ -46,7 +46,7 @@ export default function VerifyScreen({ onBack }: { onBack: () => void }) {
 
   return (
     <Screen>
-      <Header title="Verify Account" subtitle="Secure your WaitWise account" onBack={onBack} />
+      <Header title={t("verifyAccount")} subtitle={t("secureAccount")} onBack={onBack} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView contentContainerStyle={{ padding: S.lg }}>
           
@@ -59,7 +59,7 @@ export default function VerifyScreen({ onBack }: { onBack: () => void }) {
             </Pressable>
           </View>
 
-          <Button title={`Send ${type} Code`} onPress={sendCode} loading={loading} />
+          <Button title={type === "EMAIL" ? t("sendEmailCode") : t("sendPhoneCode")} onPress={sendCode} loading={loading} />
 
           {/* THE MAGIC FALLBACK BOX */}
           {demoCode && (
@@ -70,8 +70,8 @@ export default function VerifyScreen({ onBack }: { onBack: () => void }) {
           )}
 
           <View style={{ marginTop: 20 }}>
-            <Input label="Enter 6-digit Code" value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} />
-            <Button title="Verify Code" onPress={verifyCode} loading={loading} style={{ marginTop: 12 }} />
+            <Input label={t("enterCode")} value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} />
+            <Button title={t("verifyCode")} onPress={verifyCode} loading={loading} style={{ marginTop: 12 }} />
           </View>
           
         </ScrollView>

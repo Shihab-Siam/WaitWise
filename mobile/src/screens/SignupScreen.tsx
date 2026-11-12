@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
-import { View, Text, Pressable, Alert, Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from "react-native";
+import { View, Text, Pressable, Alert, Image, Platform, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view"; // <-- ADDED
 import * as ImagePicker from "expo-image-picker";
 import * as Google from 'expo-auth-session/providers/google';
 import * as WebBrowser from 'expo-web-browser';
@@ -43,11 +44,10 @@ export default function SignupScreen({ onBack, onSignedUp }: { onBack: () => voi
   const insets = useSafeAreaInsets();
 
   // ─── GOOGLE AUTH SETUP ───
-  // Make sure to replace this with your NEW Web Client ID from Google Cloud Console
   const [request, response, promptAsync] = Google.useIdTokenAuthRequest({
     androidClientId: '281794401002-1v9pu588k37907rhgoib3a0qhm216ien.apps.googleusercontent.com', 
     iosClientId: '281794401002-1v9pu588k37907rhgoib3a0qhm216ien.apps.googleusercontent.com',
-    webClientId: '281794401002-1v9pu588k37907rhgoib3a0qhm216ien.apps.googleusercontent.com',
+    webClientId: '281794401002-vebdgjta882tgjr04uhmglcial7oa4j6.apps.googleusercontent.com',
     redirectUri: AuthSession.makeRedirectUri({ useProxy: true }),
   });
 
@@ -159,98 +159,104 @@ export default function SignupScreen({ onBack, onSignedUp }: { onBack: () => voi
   return (
     <Screen>
       <Header title="Create account" subtitle="Join WaitWise to track live queues" onBack={onBack} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView contentContainerStyle={{ padding: S.lg, paddingBottom: insets.bottom + S.xxl }} keyboardShouldPersistTaps="handled">
+      
+      {/* REPLACED WITH KEYBOARD AWARE SCROLL VIEW */}
+      <KeyboardAwareScrollView 
+        style={{ flex: 1 }}
+        contentContainerStyle={{ padding: S.lg, paddingBottom: insets.bottom + S.xxl }} 
+        keyboardShouldPersistTaps="handled"
+        enableOnAndroid={true}
+        extraScrollHeight={120} // <-- Pushes the inputs up well above the keyboard
+      >
 
-          {/* ─── SOCIAL BUTTONS (FIRST WINDOW) ─── */}
-          <View style={{ flex: 1, justifyContent: 'center', paddingVertical: S.xxl }}>
-            <Text style={[T.h1, { textAlign: 'center', marginBottom: S.sm }]}>Welcome to WaitWise</Text>
-            <Text style={[T.body, { textAlign: 'center', color: C.ink2, marginBottom: S.xxl }]}>
-              Don't just track your queue. Know when you'll be served.
-            </Text>
+        {/* ─── SOCIAL BUTTONS (FIRST WINDOW) ─── */}
+        <View style={{ justifyContent: 'center', paddingVertical: S.xxl }}>
+          <Text style={[T.h1, { textAlign: 'center', marginBottom: S.sm }]}>{t("welcomeText")}</Text>
+          <Text style={[T.body, { textAlign: 'center', color: C.ink2, marginBottom: S.xxl }]}>
+            Don't just track your queue. Know when you'll be served.
+          </Text>
 
-            {/* Google Button */}
-            <Pressable
-              onPress={() => promptAsync()}
-              disabled={!request || loading}
-              style={[styles.socialButton, { backgroundColor: C.surface, borderColor: C.border, opacity: (!request || loading) ? 0.5 : 1 }]}
-            >
-              <GoogleLogo size={20} />
-              <Text style={[T.bodyStrong, { color: C.ink }]}>Continue with Google</Text>
-            </Pressable>
+          {/* Google Button */}
+          <Pressable
+            onPress={() => promptAsync()}
+            disabled={!request || loading}
+            style={[styles.socialButton, { backgroundColor: C.surface, borderColor: C.border, opacity: (!request || loading) ? 0.5 : 1 }]}
+          >
+            <GoogleLogo size={20} />
+            <Text style={[T.bodyStrong, { color: C.ink }]}>{t("continueGoogle")}</Text>
+          </Pressable>
 
-            {/* Apple Button */}
-            <Pressable
-              onPress={signInWithApple}
-              disabled={loading}
-              style={[styles.socialButton, { backgroundColor: "#000000", borderColor: "#000000" }]}
-            >
-              <Ionicons name="logo-apple" size={20} color="white" />
-              <Text style={[T.bodyStrong, { color: "white" }]}>Continue with Apple</Text>
-            </Pressable>
+          {/* Apple Button */}
+          <Pressable
+            onPress={signInWithApple}
+            disabled={loading}
+            style={[styles.socialButton, { backgroundColor: "#000000", borderColor: "#000000" }]}
+          >
+            <Ionicons name="logo-apple" size={20} color="white" />
+            <Text style={[T.bodyStrong, { color: "white" }]}>{t("continueApple")}</Text>
+          </Pressable>
 
-            {/* Divider */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginVertical: S.lg }}>
-              <View style={{ flex: 1, height: 1, backgroundColor: C.border }} />
-              <Text style={[T.caption, { marginHorizontal: S.md, color: C.ink3 }]}>or</Text>
-              <View style={{ flex: 1, height: 1, backgroundColor: C.border }} />
-            </View>
-
-            {/* Toggle Manual Form */}
-            <Pressable onPress={() => setShowManualForm(!showManualForm)}>
-              <Text style={[T.bodyStrong, { textAlign: 'center', color: C.primary }]}>
-                {showManualForm ? "Hide manual sign up" : "Sign up with email"}
-              </Text>
-            </Pressable>
+          {/* Divider */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginVertical: S.lg }}>
+            <View style={{ flex: 1, height: 1, backgroundColor: C.border }} />
+            <Text style={[T.caption, { marginHorizontal: S.md, color: C.ink3 }]}>{t("or")}</Text>
+            <View style={{ flex: 1, height: 1, backgroundColor: C.border }} />
           </View>
 
-          {/* ─── MANUAL FORM ─── */}
-          {showManualForm && (
-            <View style={{ marginTop: S.xl }}>
-              <View style={{ alignItems: "center", marginVertical: S.lg }}>
-                <Pressable onPress={showImageOptions} style={{
-                  width: 96, height: 96, borderRadius: 48, overflow: "hidden",
-                  backgroundColor: C.surfaceMuted, alignItems: "center", justifyContent: "center",
-                  borderWidth: 1, borderColor: C.border,
-                }}>
-                  {profilePic ? (
-                    <Image source={{ uri: profilePic }} style={{ width: "100%", height: "100%" }} />
-                  ) : (
-                    <Ionicons name="camera-outline" size={28} color={C.ink3} />
-                  )}
-                </Pressable>
-                <Text style={[T.caption, { marginTop: S.sm }]}>Add profile photo</Text>
-              </View>
-
-              <Input label="Full name" value={name} onChangeText={setName} placeholder="Karim Ahmed" />
-              <Input label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="you@example.com" />
-              <Input
-                label="Username"
-                value={username}
-                onChangeText={(t) => { setUsername(t); checkUsername(t); }}
-                autoCapitalize="none"
-                placeholder="karim_ahmed"
-                error={!usernameChecking && usernameOk === false ? "Username is already taken" : undefined}
-              />
-              {usernameChecking && <Text style={[T.caption, { marginTop: -S.sm, marginBottom: S.md }]}>Checking availability…</Text>}
-              {!usernameChecking && usernameOk === true && (
-                <Text style={[T.caption, { color: C.success, marginTop: -S.sm, marginBottom: S.md }]}>Username is available</Text>
-              )}
-              <Input label="Phone (optional)" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+8801700000000" />
-              <Input label="Password" value={password} onChangeText={setPassword} secureTextEntry placeholder="At least 8 characters" />
-              <Input label="Confirm password" value={confirmPassword} onChangeText={setConfirmPassword} secureTextEntry placeholder="Re-type your password" />
-
-              <Button title="Create account" onPress={submit} loading={loading} style={{ marginTop: S.sm }} />
-            </View>
-          )}
-
-          <Pressable onPress={onBack} style={{ alignItems: "center", marginTop: S.xl, marginBottom: S.xxl }}>
-            <Text style={T.caption}>
-              Already have an account? <Text style={{ color: C.primary, fontWeight: "600" }}>Sign in</Text>
+          {/* Toggle Manual Form */}
+          <Pressable onPress={() => setShowManualForm(!showManualForm)}>
+            <Text style={[T.bodyStrong, { textAlign: 'center', color: C.primary }]}>
+              {showManualForm ? t("hideManual") : t("signUpEmail")}
             </Text>
           </Pressable>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </View>
+
+        {/* ─── MANUAL FORM ─── */}
+        {showManualForm && (
+          <View style={{ marginTop: S.xl }}>
+            <View style={{ alignItems: "center", marginVertical: S.lg }}>
+              <Pressable onPress={showImageOptions} style={{
+                width: 96, height: 96, borderRadius: 48, overflow: "hidden",
+                backgroundColor: C.surfaceMuted, alignItems: "center", justifyContent: "center",
+                borderWidth: 1, borderColor: C.border,
+              }}>
+                {profilePic ? (
+                  <Image source={{ uri: profilePic }} style={{ width: "100%", height: "100%" }} />
+                ) : (
+                  <Ionicons name="camera-outline" size={28} color={C.ink3} />
+                )}
+              </Pressable>
+              <Text style={[T.caption, { marginTop: S.sm }]}>Add profile photo</Text>
+            </View>
+
+            <Input label={t("fullName")} value={name} onChangeText={setName} placeholder="Karim Ahmed" />
+            <Input label={t("email")} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="you@example.com" />
+            <Input
+              label={t("username")}
+              value={username}
+              onChangeText={(t) => { setUsername(t); checkUsername(t); }}
+              autoCapitalize="none"
+              placeholder="karim_ahmed"
+              error={!usernameChecking && usernameOk === false ? "Username is already taken" : undefined}
+            />
+            {usernameChecking && <Text style={[T.caption, { marginTop: -S.sm, marginBottom: S.md }]}>Checking availability…</Text>}
+            {!usernameChecking && usernameOk === true && (
+              <Text style={[T.caption, { color: C.success, marginTop: -S.sm, marginBottom: S.md }]}>Username is available</Text>
+            )}
+            <Input label={t("phoneOptional")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+8801700000000" />
+            <Input label={t("password")} value={password} onChangeText={setPassword} secureTextEntry placeholder="At least 8 characters" />
+            <Input label={t("confirmPassword")} value={confirmPassword} onChangeText={setConfirmPassword} secureTextEntry placeholder="Re-type your password" />
+
+            <Button title={t("createAccount")} onPress={submit} loading={loading} style={{ marginTop: S.sm }} />
+          </View>
+        )}
+
+        <Pressable onPress={onBack} style={{ alignItems: "center", marginTop: S.xl, marginBottom: S.xxl }}>
+          <Text style={T.caption}>
+            {t("alreadyHaveAccount")} <Text style={{ color: C.primary, fontWeight: "600" }}>Sign in</Text>
+          </Text>
+        </Pressable>
+      </KeyboardAwareScrollView>
     </Screen>
   );
 }

@@ -27,7 +27,7 @@ export default function ClinicMapScreen({ onBack, onBookClinic }: {
     })();
   }, []);
 
-  if (loading) return <Screen><Header title="Clinics on map" onBack={onBack} /><ActivityIndicator style={{ marginTop: S.xxxl }} color={C.primary} /></Screen>;
+  if (loading) return <Screen><Header title={t("clinicsOnMap")} onBack={onBack} /><ActivityIndicator style={{ marginTop: S.xxxl }} color={C.primary} /></Screen>;
 
   if (!MapView) {
     return (
@@ -46,7 +46,7 @@ export default function ClinicMapScreen({ onBack, onBookClinic }: {
 
   return (
     <Screen>
-      <Header title="Clinics on map" subtitle={`${clinics.length} clinics in Chittagong`} onBack={onBack} />
+      <Header title={t("clinicsOnMap")} subtitle={t("clinicsInCity", { count: clinics.length })} onBack={onBack} />
       <View style={{ flex: 1 }}>
         <MapView style={{ flex: 1 }} initialRegion={{ latitude: 22.3608, longitude: 91.8317, latitudeDelta: 0.08, longitudeDelta: 0.08 }}>
           <UrlTile urlTemplate="https://tile.openstreetmap.org/{z}/{x}/{y}.png" maximumZ={19} flipY={false} />
@@ -76,8 +76,8 @@ export default function ClinicMapScreen({ onBack, onBookClinic }: {
             )}
             <Text style={[T.caption, { marginTop: 6 }]}>{selected.address}</Text>
             <View style={{ flexDirection: "row", gap: S.sm, marginTop: S.md }}>
-              <Button title="Dismiss" variant="secondary" onPress={() => setSelected(null)} style={{ flex: 1, height: 44 }} />
-              <Button title="Book here" onPress={() => onBookClinic(selected.id)} style={{ flex: 2, height: 44 }} />
+              <Button title={t("dismiss")} variant="secondary" onPress={() => setSelected(null)} style={{ flex: 1, height: 44 }} />
+              <Button title={t("bookHere")} onPress={() => onBookClinic(selected.id)} style={{ flex: 2, height: 44 }} />
             </View>
           </View>
         )}

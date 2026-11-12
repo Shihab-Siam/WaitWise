@@ -49,7 +49,7 @@ export default function MoreScreen({ navigation, onLogout }: { navigation: any, 
         </Card>
 
         {/* HISTORY & RECORDS */}
-        <Text style={[T.micro, { marginBottom: S.sm }]}>{t("prescriptionHistory")}</Text>
+        <Text style={[T.micro, { marginBottom: S.sm }]}>{t("healthRecords")}</Text>
         <Card style={{ marginBottom: S.lg }}>
           <Pressable onPress={() => Alert.alert(t("prescriptionHistory"), "Coming soon!")} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: C.border }}>
             <Text style={T.body}>{t("prescriptionHistory")}</Text>
@@ -62,7 +62,7 @@ export default function MoreScreen({ navigation, onLogout }: { navigation: any, 
         </Card>
 
         {/* HEALTH TOOLS (BMI CALCULATOR) */}
-        <Text style={[T.micro, { marginBottom: S.sm }]}>Health Tools</Text>
+        <Text style={[T.micro, { marginBottom: S.sm }]}>{t("healthTools")}</Text>
         <Card style={{ marginBottom: S.lg }}>
           <Text style={[T.h3, { marginBottom: S.sm }]}>{t("bmiCalculator")}</Text>
           <View style={{ flexDirection: "row", gap: S.sm, marginBottom: S.md }}>
@@ -104,7 +104,7 @@ export default function MoreScreen({ navigation, onLogout }: { navigation: any, 
         </Card>
 
         <Button title={t("signOut")} variant="danger" onPress={onLogout} />
-        <Text style={[T.caption, { textAlign: "center", marginTop: S.lg, color: C.ink3 }]}>App Version 1.0.0</Text>
+        <Text style={[T.caption, { textAlign: "center", marginTop: S.lg, color: C.ink3 }]}>{t("appVersion")}</Text>
       </ScrollView>
       <BottomTabBar currentTab="More" navigation={navigation} />
     </Screen>

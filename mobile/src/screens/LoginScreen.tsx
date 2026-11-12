@@ -7,10 +7,12 @@ import { useTheme } from "../ThemeProvider";
 import { login } from "../api/auth";
 import { S } from "../theme";
 import { LogoWordmark } from "../components/ui/Logo";
+import { useLanguage } from "../LanguageProvider";
 
 export default function LoginScreen({
   onLogin, onGoSignup, onForgotPassword,
 }: { onLogin: (role: string) => void; onGoSignup: () => void; onForgotPassword: () => void }) {
+  const { t } = useLanguage();
   const { C, T } = useTheme();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -46,23 +48,23 @@ export default function LoginScreen({
           </Text>
         </View>
 
-        <Input label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="you@example.com" />
-        <Input label="Password" value={password} onChangeText={setPassword} secureTextEntry placeholder="Your password" />
+        <Input label={t("email")} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="you@example.com" />
+        <Input label={t("password")} value={password} onChangeText={setPassword} secureTextEntry placeholder="Your password" />
 
         <Pressable onPress={onForgotPassword} style={{ alignSelf: "flex-end", marginBottom: S.lg }}>
-          <Text style={[T.captionStrong, { color: C.primaryText }]}>Forgot password?</Text>
+          <Text style={[T.captionStrong, { color: C.primaryText }]}>{t("forgotPassword")}</Text>
         </Pressable>
 
-        <Button title="Sign in" onPress={handleLogin} loading={loading} />
+        <Button title={t("signIn")} onPress={handleLogin} loading={loading} />
 
         <Pressable onPress={onGoSignup} style={{ alignItems: "center", marginTop: S.xl }}>
           <Text style={T.caption}>
-            New to WaitWise?{" "}
-            <Text style={{ color: C.primaryText, fontWeight: "600" }}>Create an account</Text>
+            {t("newToWaitWise")}{" "}
+            <Text style={{ color: C.primaryText, fontWeight: "600" }}>{t("createAccount")}</Text>
           </Text>
         </Pressable>
 
-        <Text style={[T.micro, { textAlign: "center", marginTop: S.xxxl }]}>Wait wisely, not blindly</Text>
+        <Text style={[T.micro, { textAlign: "center", marginTop: S.xxxl }]}>{t("waitWisely")}</Text>
       </KeyboardAwareScrollView>
     </Screen>
   );

@@ -28,7 +28,7 @@ export default function ClipsScreen({ navigation }: { navigation: any }) {
 
   return (
     <Screen>
-      <Header brand={true} title={t("clips")} subtitle="Medical Videos" />
+      <Header brand={true} title={t("medicalClips")} />
       
       <ScrollView contentContainerStyle={{ padding: S.lg, paddingBottom: 100 }}>
         {loading ? (

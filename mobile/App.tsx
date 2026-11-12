@@ -29,6 +29,7 @@ import VerifyScreen from "./src/screens/VerifyScreen";
 import ClipsScreen from "./src/screens/ClipsScreen";
 import MoreScreen from "./src/screens/MoreScreen";
 import ProfileScreen from "./src/screens/ProfileScreen";
+import StaffClipsScreen from "./src/screens/StaffClipsScreen";
 
 const Stack = createNativeStackNavigator();
 
@@ -96,12 +97,18 @@ export default function App() {
                 {({ navigation }) => (
                   <StaffHomeScreen
                     onLogout={logout}
-                    onOpenAnnouncements={() =>
-                      navigation.navigate("StaffAnnouncements" as never)
-                    }
+                    onOpenAnnouncements={() => navigation.navigate("StaffAnnouncements" as never)}
+	            onOpenClips={() => navigation.navigate("StaffClips" as never)}
                   />
                 )}
               </Stack.Screen>
+
+		<Stack.Screen name="StaffClips">
+		  {({ navigation }) => (
+		    <StaffClipsScreen onBack={() => navigation.goBack()} />
+		  )}
+		</Stack.Screen>
+
               <Stack.Screen name="StaffAnnouncements">
                 {({ navigation }) => (
                   <StaffAnnouncementsScreen onBack={() => navigation.goBack()} />

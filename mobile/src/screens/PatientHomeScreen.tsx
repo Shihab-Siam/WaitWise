@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { View, Text, ScrollView, RefreshControl, ActivityIndicator, Pressable, StyleSheet, Alert, Image } from "react-native";
+// FIXED: Added TextInput and Keyboard to the imports
+import { View, Text, ScrollView, RefreshControl, ActivityIndicator, Pressable, StyleSheet, Alert, Image, TextInput, Keyboard } from "react-native";
 import { MotiView } from "moti";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -10,6 +11,7 @@ import { api } from "../api/client";
 import { getUser, StoredUser } from "../store/auth";
 import AnnouncementBanner from "../components/common/AnnouncementBanner";
 import { S, R } from "../theme";
+import { useLanguage } from "../LanguageProvider";
 
 type Appointment = any;
 
@@ -25,30 +27,11 @@ function fmtWait(m: number | null | undefined): string {
   if (m >= 60) { const h = Math.floor(m / 60), mm = m % 60; return mm ? `${h}h ${mm}m` : `${h}h`; } 
   return `${m}m`; 
 }
-function statusMeta(s: string) { 
-  switch (s) { 
-    case "COMPLETED": return { label: "Completed", variant: "success" as const }; 
-    case "SERVING": return { label: "Serving now", variant: "primary" as const }; 
-    case "WAITING": return { label: "Waiting", variant: "warning" as const }; 
-    case "CHECKED_IN":return { label: "Checked in", variant: "warning" as const }; 
-    case "BOOKED": return { label: "Booked", variant: "neutral" as const }; 
-    case "CANCELLED": return { label: "Cancelled", variant: "danger" as const }; 
-    default: return { label: s, variant: "neutral" as const }; 
-  } 
-}
 
 export default function PatientHomeScreen({
   navigation, onLogout, onBook, onOpenCommunity, onOpenAppointment, onOpenSearch, onOpenMap, onOpenAi
-}: {
-  navigation: any;
-  onLogout: () => void; 
-  onBook: () => void; 
-  onOpenCommunity: () => void; 
-  onOpenAppointment: (id: number) => void;
-  onOpenSearch: () => void;
-  onOpenMap: () => void;
-  onOpenAi: () => void;
-}) {
+}: any) {
+  const { t } = useLanguage();
   const { C, T } = useTheme();
   const [user, setUser] = useState<StoredUser | null>(null);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -76,7 +59,8 @@ export default function PatientHomeScreen({
   }, []);
 
   useEffect(() => { (async () => { setUser(await getUser()); await load(); setLoading(false); })(); }, [load]);
-  useEffect(() => { const t = setInterval(load, 5000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { const timer = setInterval(load, 5000); return () => clearInterval(timer); }, [load]);
+  
   useEffect(() => {
     if (!searchQuery.trim()) {
       setSearchResults({ doctors: [], clinics: [] });
@@ -95,18 +79,41 @@ export default function PatientHomeScreen({
         });
       } catch (err) { console.log("Search error", err); }
       finally { setIsSearching(false); }
-    }, 400); // 400ms debounce
+    }, 400);
     return () => clearTimeout(delay);
   }, [searchQuery]);
 
   async function refresh() { setRefreshing(true); await load(); setRefreshing(false); }
   async function cancelAppointment(id: number) { try { await api.post(`/api/appointments/${id}/cancel`); await load(); } catch (e: any) { alert(e?.response?.data?.error || "Cancel failed"); } }
-  function handleLogout() { Alert.alert("Sign Out", "Are you sure you want to sign out?", [{ text: "Cancel", style: "cancel" }, { text: "Sign Out", style: "destructive", onPress: onLogout }]); }
+  
+  // FIXED: Alert.alert takes 3 arguments (title, message, buttons array). I fixed the brackets here.
+  function handleLogout() { 
+    Alert.alert(
+      t("signOut"), 
+      t("signOutConfirm"), 
+      [
+        { text: t("no"), style: "cancel" }, 
+        { text: t("yes"), style: "destructive", onPress: onLogout }
+      ]
+    ); 
+  }
+
+  const getStatusMeta = (s: string) => {
+    switch (s) {
+      case "COMPLETED": return { label: t("completed"), variant: "success" as const };
+      case "SERVING": return { label: t("servingNow"), variant: "primary" as const };
+      case "WAITING": return { label: t("waiting"), variant: "warning" as const };
+      case "CHECKED_IN": return { label: t("checkedIn"), variant: "warning" as const };
+      case "BOOKED": return { label: t("booked"), variant: "neutral" as const };
+      case "CANCELLED": return { label: t("cancelled"), variant: "danger" as const };
+      default: return { label: s, variant: "neutral" as const };
+    }
+  };
 
   return (
     <Screen>
       {/* HEADER */}
-      <View style={{ backgroundColor: C.surface, paddingTop: S.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border }}>
+      <View style={{ backgroundColor: C.surface, paddingTop: S.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border, zIndex: 50 }}>
         <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: S.lg, minHeight: 44, paddingBottom: S.sm }}>
           <Text style={{ fontSize: 26, fontWeight: "800", letterSpacing: -0.8, color: C.ink }}>
             Wait<Text style={{ color: "#079CFF" }}>Wise</Text>
@@ -119,14 +126,34 @@ export default function PatientHomeScreen({
             </Pressable>
           </View>
         </View>
+
+        {/* SEARCH BAR */}
+        <View style={{ paddingHorizontal: S.lg, paddingBottom: S.md, zIndex: 60 }}>
+          <View style={{ backgroundColor: C.surfaceMuted, flexDirection: "row", alignItems: "center", paddingHorizontal: S.md, height: 44, borderRadius: R.full }}>
+            <Ionicons name="search" size={20} color={C.ink3} />
+            <TextInput
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder={t("search") + " doctors, clinics..."}
+              placeholderTextColor={C.ink3}
+              style={{ flex: 1, marginLeft: S.sm, color: C.ink, fontSize: 15 }}
+              returnKeyType="search"
+            />
+            {searchQuery.length > 0 && (
+              <Pressable onPress={() => { setSearchQuery(""); Keyboard.dismiss(); }}>
+                <Ionicons name="close-circle" size={20} color={C.ink3} />
+              </Pressable>
+            )}
+          </View>
+        </View>
         
         {/* LIVE SEARCH DROPDOWN RESULTS */}
         {searchQuery.trim().length > 0 && (
-          <View style={{ position: "absolute", top: 100, left: S.lg, right: S.lg, backgroundColor: C.surface, borderRadius: R.lg, borderWidth: 1, borderColor: C.border, elevation: 5, shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 8, maxHeight: 300 }}>
+          <View style={{ position: "absolute", top: 100, left: S.lg, right: S.lg, backgroundColor: C.surface, borderRadius: R.lg, borderWidth: 1, borderColor: C.border, elevation: 10, shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 8, maxHeight: 300, zIndex: 100 }}>
             {isSearching ? (
               <ActivityIndicator color={C.primary} style={{ padding: S.lg }} />
             ) : searchResults.doctors.length === 0 && searchResults.clinics.length === 0 ? (
-              <Text style={[T.caption, { padding: S.lg, textAlign: "center" }]}>No results found.</Text>
+              <Text style={[T.caption, { padding: S.lg, textAlign: "center" }]}>{t("noResults")}</Text>
             ) : (
               <ScrollView keyboardShouldPersistTaps="handled">
                 {searchResults.doctors.map((d) => (
@@ -168,26 +195,26 @@ export default function PatientHomeScreen({
               <Text style={{ fontSize: 20, fontWeight: "700", color: C.primaryText }}>{user?.name?.charAt(0).toUpperCase() ?? "U"}</Text>
             )}
           </View>
-          <Text style={[T.h2]}>Hi, {user?.name?.split(" ")[0] ?? "there"}</Text>
+          <Text style={[T.h2]}>{t("greeting", { name: user?.name?.split(" ")[0] ?? "there" })}</Text>
         </View>
 
         {/* QUICK ACTIONS */}
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: S.sm, marginBottom: S.xl }}>
-          <QuickAction icon="add-circle" label="Book Appointment" color={C.primary} onPress={onBook} />
-          <QuickAction icon="map" label="Clinic Map" color="#F59E0B" onPress={onOpenMap} />
-          <QuickAction icon="chatbubbles" label="Community" color="#8B5CF6" onPress={onOpenCommunity} />
-          <QuickAction icon="sparkles" label="Ask AI" color="#10B981" onPress={onOpenAi} />
+          <QuickAction icon="add-circle" label={t("book")} color={C.primary} onPress={onBook} />
+          <QuickAction icon="map" label={t("map")} color="#F59E0B" onPress={onOpenMap} />
+          <QuickAction icon="chatbubbles" label={t("community")} color="#8B5CF6" onPress={onOpenCommunity} />
+          <QuickAction icon="sparkles" label={t("askAI")} color="#10B981" onPress={onOpenAi} />
         </View>
 
-        <Text style={[T.micro, { marginBottom: S.md }]}>Upcoming appointments</Text>
+        <Text style={[T.micro, { marginBottom: S.md }]}>{t("upcoming")}</Text>
 
         {loading ? (
           <ActivityIndicator color={C.primary} style={{ marginTop: S.xl }} />
         ) : appointments.length === 0 ? (
-          <Card><EmptyState icon="calendar-outline" title="No active appointments" description="Tap Book Appointment to get started." /></Card>
+          <Card><EmptyState icon="calendar-outline" title={t("noAppts")} description={t("book")} /></Card>
         ) : (
           appointments.map((a) => {
-            const st = statusMeta(a.liveStatus);
+            const st = getStatusMeta(a.liveStatus);
             const cancellable = ["BOOKED", "CHECKED_IN"].includes(a.liveStatus);
             const isNight = a.shift === "NIGHT";
             
@@ -206,26 +233,26 @@ export default function PatientHomeScreen({
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 6 }}>
                       <Ionicons name={isNight ? "moon-outline" : "sunny-outline"} size={13} color={C.ink3} />
                       <Text style={{ color: C.ink3, fontSize: 11 }}>
-                        {isNight ? "Night shift" : "Morning shift"} · {formatMinutes(isNight ? a.doctor?.nightStartMinute : a.doctor?.visitStartMinute)} – {formatMinutes(isNight ? a.doctor?.nightEndMinute : a.doctor?.visitEndMinute)}
+                        {isNight ? t("nightShift") : t("morningShift")} · {formatMinutes(isNight ? a.doctor?.nightStartMinute : a.doctor?.visitStartMinute)} – {formatMinutes(isNight ? a.doctor?.nightEndMinute : a.doctor?.visitEndMinute)}
                       </Text>
                     </View>
 
                     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", marginTop: S.md, backgroundColor: C.surfaceMuted, padding: S.sm, borderRadius: R.md }}>
                       <View>
-                        <Text style={[T.micro, { fontSize: 10 }]}>Token</Text>
+                        <Text style={[T.micro, { fontSize: 10 }]}>{t("token")}</Text>
                         <Text style={{ fontSize: 22, fontWeight: "800", color: C.primaryText, fontVariant: ["tabular-nums"] }}>#{a.tokenNumber}</Text>
                       </View>
                       <View style={{ alignItems: "flex-end" }}>
-                        <Text style={[T.micro, { fontSize: 10 }]}>{a.liveStatus === "SERVING" ? "Your turn" : "Wait"}</Text>
+                        <Text style={[T.micro, { fontSize: 10 }]}>{a.liveStatus === "SERVING" ? t("yourTurn") : t("wait")}</Text>
                         <Text style={[T.bodyStrong, { fontSize: 16 }]}>
-                          {a.liveStatus === "SERVING" ? "Now" : fmtWait(a.predictedMinutes)}
+                          {a.liveStatus === "SERVING" ? t("now") : fmtWait(a.predictedMinutes)}
                         </Text>
                       </View>
                     </View>
 
                     {cancellable && (
                       <Pressable onPress={() => cancelAppointment(a.id)} style={{ alignSelf: "flex-start", marginTop: S.md }}>
-                        <Text style={[T.captionStrong, { color: C.danger }]}>Cancel appointment</Text>
+                        <Text style={[T.captionStrong, { color: C.danger }]}>{t("cancel")}</Text>
                       </Pressable>
                     )}
                   </Card>
@@ -236,7 +263,6 @@ export default function PatientHomeScreen({
         )}
       </ScrollView>
 
-      {/* NEW SHARED BOTTOM TAB BAR */}
       <BottomTabBar currentTab="Home" navigation={navigation} />
     </Screen>
   );

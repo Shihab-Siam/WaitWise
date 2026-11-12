@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { getUser, getToken, StoredUser } from "../store/auth";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, RefreshControl, Modal, TextInput, Alert, KeyboardAvoidingView, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import * as FileSystem from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { Screen, Header, Card, Button, Badge, Section, LoadingScreen } from "../components/ui";
 import { api } from "../api/client";
@@ -24,7 +24,7 @@ function statusMeta(s: string): { label: string; variant: "primary" | "success" 
   }
 }
 
-export default function StaffHomeScreen({ onLogout, onOpenAnnouncements }: { onLogout: () => void; onOpenAnnouncements: () => void }) {
+export default function StaffHomeScreen({ onLogout, onOpenAnnouncements, onOpenClips }: { onLogout: () => void; onOpenAnnouncements: () => void; onOpenClips: () => void }) {
   const { C, T } = useTheme();
   const [user, setUser] = useState<StoredUser | null>(null);
   const [doctorId, setDoctorId] = useState<number | null>(null);
@@ -185,7 +185,8 @@ export default function StaffHomeScreen({ onLogout, onOpenAnnouncements }: { onL
 
         <Button title="Add walk-in patient" icon="person-add-outline" variant="secondary" onPress={() => setWalkInModal(true)} style={{ marginBottom: S.sm }} />
         <Button title="Manage announcements" icon="megaphone-outline" variant="secondary" onPress={onOpenAnnouncements} style={{ marginBottom: S.sm }} />
-        
+        <Button title="Manage Health Clips" icon="videocam-outline" variant="secondary" onPress={onOpenClips} style={{ marginBottom: S.sm }} />
+  
         {/* SECURE PDF REPORT BUTTON */}
         <Button title={downloading ? "Generating PDF..." : "Download daily report"} icon="document-text-outline" variant="secondary" onPress={downloadReport} disabled={downloading} style={{ marginBottom: S.xl }} />
 

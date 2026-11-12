@@ -53,7 +53,7 @@ export default function BookAppointmentScreen({
 
   return (
     <Screen>
-      <Header title="Book appointment" subtitle="Choose a clinic, doctor, and date" onBack={onBack} />
+      <Header title={t("book")} subtitle="Choose a clinic, doctor, and date" onBack={onBack} />
       <ScrollView contentContainerStyle={{ padding: S.lg, paddingBottom: insets.bottom + S.xxl }} keyboardShouldPersistTaps="handled">
         {loading ? <ActivityIndicator color={C.primary} /> : (
           <>
@@ -124,7 +124,7 @@ export default function BookAppointmentScreen({
                   />
                 )}
 
-                <Button title="Confirm booking" onPress={confirm} loading={booking} />
+                <Button title={t("confirmBooking")} onPress={confirm} loading={booking} />
               </>
             )}
           </>

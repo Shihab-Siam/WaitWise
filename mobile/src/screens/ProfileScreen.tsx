@@ -8,8 +8,10 @@ import { BottomTabBar } from "../components/ui/BottomTabBar";
 import { useTheme } from "../ThemeProvider";
 import { S, R } from "../theme";
 import { getUser } from "../store/auth";
+import { useLanguage } from "../LanguageProvider"; // <-- ADDED IMPORT
 
 export default function ProfileScreen({ navigation }: { navigation: any }) {
+  const { t } = useLanguage(); // <-- ADDED HOOK
   const { C, T } = useTheme();
   const user = getUser() as any;
 
@@ -38,15 +40,21 @@ export default function ProfileScreen({ navigation }: { navigation: any }) {
   }
 
   function saveChanges() {
-    // TODO: Connect to your PUT /api/users/profile endpoint here
-    Alert.alert("Success", "Profile updated successfully!");
+    Alert.alert(t("success"), t("saveChanges"));
   }
+
+  // We use the translation keys here for the gender buttons
+  const genders = [
+    { label: t("male"), value: "Male" },
+    { label: t("female"), value: "Female" },
+    { label: t("other"), value: "Other" },
+  ];
 
   const bloodGroups = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
   return (
     <Screen>
-      <Header title="My Profile" subtitle="Manage your personal information" />
+      <Header title={t("myProfile")} subtitle={t("manageInfo")} />
       
       <ScrollView contentContainerStyle={{ padding: S.lg, paddingBottom: 100 }} keyboardShouldPersistTaps="handled">
         
@@ -64,30 +72,30 @@ export default function ProfileScreen({ navigation }: { navigation: any }) {
               <Ionicons name="camera" size={16} color="white" />
             </View>
           </Pressable>
-          <Text style={{ color: C.primary, fontWeight: "600", marginTop: S.md }}>Change Profile Photo</Text>
+          <Text style={{ color: C.primary, fontWeight: "600", marginTop: S.md }}>{t("changePhoto")}</Text>
         </View>
 
         {/* FORM CARD */}
         <Card style={{ marginBottom: S.xl }}>
-          <Input label="Full Name" value={name} onChangeText={setName} placeholder="Your full name" />
+          <Input label={t("fullName")} value={name} onChangeText={setName} placeholder="Karim Ahmed" />
 
           {/* GENDER */}
-          <Text style={[T.captionStrong, { color: C.ink, marginBottom: 8, marginTop: S.sm }]}>Gender</Text>
+          <Text style={[T.captionStrong, { color: C.ink, marginBottom: 8, marginTop: S.sm }]}>{t("gender")}</Text>
           <View style={{ flexDirection: "row", gap: S.md, marginBottom: S.lg }}>
-            {["Male", "Female", "Other"].map((g) => (
+            {genders.map((g) => (
               <Pressable 
-                key={g} 
-                onPress={() => setGender(g)} 
-                style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", paddingVertical: 12, borderRadius: R.md, borderWidth: 1, borderColor: gender === g ? C.primary : C.border, backgroundColor: gender === g ? C.primaryTint : C.surface }}
+                key={g.value} 
+                onPress={() => setGender(g.value)} 
+                style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", paddingVertical: 12, borderRadius: R.md, borderWidth: 1, borderColor: gender === g.value ? C.primary : C.border, backgroundColor: gender === g.value ? C.primaryTint : C.surface }}
               >
-                <Ionicons name={gender === g ? "radio-button-on" : "radio-button-off"} size={18} color={gender === g ? C.primaryText : C.ink3} />
-                <Text style={{ marginLeft: 6, color: gender === g ? C.primaryText : C.ink2, fontWeight: "600" }}>{g}</Text>
+                <Ionicons name={gender === g.value ? "radio-button-on" : "radio-button-off"} size={18} color={gender === g.value ? C.primaryText : C.ink3} />
+                <Text style={{ marginLeft: 6, color: gender === g.value ? C.primaryText : C.ink2, fontWeight: "600" }}>{g.label}</Text>
               </Pressable>
             ))}
           </View>
 
           {/* DATE OF BIRTH */}
-          <Text style={[T.captionStrong, { color: C.ink, marginBottom: 6 }]}>Date of Birth</Text>
+          <Text style={[T.captionStrong, { color: C.ink, marginBottom: 6 }]}>{t("dob")}</Text>
           <Pressable onPress={() => setShowPicker(true)} style={{ backgroundColor: C.surfaceMuted, padding: 14, borderRadius: R.md, flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: S.lg }}>
             <Text style={{ color: C.ink }}>{dob.toLocaleDateString()}</Text>
             <Ionicons name="calendar-outline" size={20} color={C.ink2} />
@@ -96,23 +104,23 @@ export default function ProfileScreen({ navigation }: { navigation: any }) {
             <DateTimePicker value={dob} mode="date" display={Platform.OS === "ios" ? "spinner" : "default"} onChange={(e, d) => { setShowPicker(false); if (d) setDob(d); }} />
           )}
 
-          <Input label="Phone Number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="017XXXXXXXX" />
-          <Input label="Email Address" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" editable={false} style={{ opacity: 0.6 }} />
+          <Input label={t("phone")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="017XXXXXXXX" />
+          <Input label={t("email")} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" editable={false} style={{ opacity: 0.6 }} />
 
           {/* VITALS ROW */}
           <View style={{ flexDirection: "row", gap: S.sm, marginBottom: S.lg }}>
             <View style={{ flex: 1 }}>
-              <Text style={[T.captionStrong, { color: C.ink, marginBottom: 6 }]}>Height (cm)</Text>
+              <Text style={[T.captionStrong, { color: C.ink, marginBottom: 6 }]}>{t("height")}</Text>
               <TextInput value={height} onChangeText={setHeight} keyboardType="numeric" placeholder="170" placeholderTextColor={C.ink3} style={{ backgroundColor: C.surfaceMuted, padding: 14, borderRadius: R.md, color: C.ink }} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[T.captionStrong, { color: C.ink, marginBottom: 6 }]}>Weight (kg)</Text>
+              <Text style={[T.captionStrong, { color: C.ink, marginBottom: 6 }]}>{t("weight")}</Text>
               <TextInput value={weight} onChangeText={setWeight} keyboardType="numeric" placeholder="65" placeholderTextColor={C.ink3} style={{ backgroundColor: C.surfaceMuted, padding: 14, borderRadius: R.md, color: C.ink }} />
             </View>
           </View>
 
           {/* BLOOD GROUP */}
-          <Text style={[T.captionStrong, { color: C.ink, marginBottom: 8 }]}>Blood Group</Text>
+          <Text style={[T.captionStrong, { color: C.ink, marginBottom: 8 }]}>{t("bloodGroup")}</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: S.sm }}>
             {bloodGroups.map((bg) => (
               <Pressable
@@ -135,7 +143,7 @@ export default function ProfileScreen({ navigation }: { navigation: any }) {
 
         </Card>
 
-        <Button title="Save Changes" onPress={saveChanges} />
+        <Button title={t("saveChanges")} onPress={saveChanges} />
       </ScrollView>
 
       <BottomTabBar currentTab="Profile" navigation={navigation} />

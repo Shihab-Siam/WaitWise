@@ -119,13 +119,13 @@ export default function BookingScreen({
     return d;
   });
 
-  if (loading) return <Screen><Header title="Confirm booking" onBack={onBack} /><ActivityIndicator color={C.primary} style={{ marginTop: S.xxxl }} /></Screen>;
+  if (loading) return <Screen><Header title={t("confirmBooking")} onBack={onBack} /><ActivityIndicator color={C.primary} style={{ marginTop: S.xxxl }} /></Screen>;
 
   const showStickyButton = selectedDoctor && timeSlot;
 
   return (
     <Screen>
-      <Header title="Confirm booking" subtitle="Pick a shift and time slot" onBack={onBack} />
+      <Header title={t("confirmBooking")} subtitle={t("pickShiftAndSlot")} onBack={onBack} />
       
       {/* REPLACED WITH KEYBOARD AWARE SCROLL VIEW */}
       <KeyboardAwareScrollView
@@ -137,7 +137,7 @@ export default function BookingScreen({
       >
         {clinic && (
           <Card style={{ marginBottom: S.lg }}>
-            <Text style={T.micro}>Clinic</Text>
+            <Text style={T.micro}>{t("clinic")}</Text>
             <Text style={[T.bodyStrong, { marginTop: 4 }]}>{clinic.name}</Text>
             <Text style={[T.caption, { marginTop: 2 }]}>{clinic.address}</Text>
           </Card>
@@ -145,7 +145,7 @@ export default function BookingScreen({
 
         {!selectedDoctor ? (
           <>
-            <Section title="Choose a doctor" />
+            <Section title={t("doctor")} />
             {doctors.map((d) => (
               <Card
                 key={d.id}
@@ -183,11 +183,11 @@ export default function BookingScreen({
                 </Text>
               </View>
               <Pressable onPress={() => setSelectedDoctor(null)} hitSlop={8}>
-                <Text style={[T.captionStrong, { color: C.primaryText }]}>Change</Text>
+                <Text style={[T.captionStrong, { color: C.primaryText }]}>{t("change")}</Text>
               </Pressable>
             </Card>
 
-            <Section title="Pick a date" />
+            <Section title={t("pickDate")} />
             <KeyboardAwareScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: S.lg, marginHorizontal: -S.lg }} contentContainerStyle={{ paddingHorizontal: S.lg, gap: S.sm }}>
               {next7Days.map((d, i) => {
                 const isSelected = d.toDateString() === date.toDateString();
@@ -215,7 +215,7 @@ export default function BookingScreen({
             <Pressable onPress={() => setShowPicker(true)} style={{ marginBottom: S.lg }}>
               <Card>
                 <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                  <Text style={[T.body, { color: C.primaryText, fontWeight: "500" }]}>Need a different date?</Text>
+                  <Text style={[T.body, { color: C.primaryText, fontWeight: "500" }]}>{t("needDifferentDate")}</Text>
                   <Ionicons name="calendar-outline" size={20} color={C.primaryText} />
                 </View>
               </Card>
@@ -228,13 +228,13 @@ export default function BookingScreen({
               />
             )}
 
-            <Section title="Shift" />
+            <Section title={t("shift")} />
             <View style={{ flexDirection: "row", gap: S.sm, marginBottom: S.lg }}>
-              <ShiftButton label="Morning" icon="sunny-outline" active={shift === "MORNING"} onPress={() => setShift("MORNING")} />
-              {doctorHasNight && <ShiftButton label="Night" icon="moon-outline" active={shift === "NIGHT"} onPress={() => setShift("NIGHT")} variant="night" />}
+              <ShiftButton label={t("morning")} icon="sunny-outline" active={shift === "MORNING"} onPress={() => setShift("MORNING")} />
+              {doctorHasNight && <ShiftButton label={t("night")} icon="moon-outline" active={shift === "NIGHT"} onPress={() => setShift("NIGHT")} variant="night" />}
             </View>
 
-            <Section title="Time slot" />
+            <Section title={t("timeSlot")} />
             {slots.length === 0 ? (
               <Card style={{ marginBottom: S.lg }}>
                 <Text style={[T.caption, { textAlign: "center" }]}>No slots available in this shift.</Text>
@@ -269,8 +269,8 @@ export default function BookingScreen({
               </View>
             )}
 
-            <Input label="Symptoms" value={symptoms} onChangeText={setSymptoms} placeholder="e.g. fever, headache" multiline style={{ minHeight: 70, textAlignVertical: "top" }} />
-            <Input label="Notes for doctor (optional)" value={notes} onChangeText={setNotes} placeholder="Anything the doctor should know" />
+            <Input label={t("symptoms")} value={symptoms} onChangeText={setSymptoms} placeholder="e.g. fever, headache" multiline style={{ minHeight: 70, textAlignVertical: "top" }} />
+            <Input label={t("notesDoctor")} value={notes} onChangeText={setNotes} placeholder="Anything the doctor should know" />
           </>
         )}
       </KeyboardAwareScrollView>
@@ -283,7 +283,7 @@ export default function BookingScreen({
           borderTopWidth: 1, borderTopColor: C.border,
         }}>
           <Button 
-            title={`Confirm for ${timeSlot.label}`} 
+            title={t("confirmFor", { time: timeSlot?.label || "" })} 
             onPress={confirm} 
             loading={booking} 
             disabled={!timeSlot} 

@@ -76,7 +76,7 @@ export default function ClinicSearchScreen({
 
   return (
     <Screen>
-      <Header title="Find clinic or doctor" onBack={onBack} />
+      <Header title={t("findClinicOrDoctor")} onBack={onBack} />
       <View style={{ backgroundColor: C.surface, borderBottomWidth: 1, borderBottomColor: C.border }}>
         <View style={{ flexDirection: "row", paddingHorizontal: S.lg }}>
           {(["clinic", "doctor"] as Tab[]).map((t) => (
@@ -85,7 +85,7 @@ export default function ClinicSearchScreen({
               borderBottomWidth: 2, borderBottomColor: tab === t ? C.primary : "transparent",
             }}>
               <Text style={{ fontWeight: "600", color: tab === t ? C.primaryText : C.ink2, fontSize: 14 }}>
-                By {t}
+                By {t === "clinic" ? t("byClinic") : t("byDoctor")}
               </Text>
             </Pressable>
           ))}
@@ -103,14 +103,14 @@ export default function ClinicSearchScreen({
             backgroundColor: C.primaryTint, padding: 12, borderRadius: R.md,
           }}>
             <Ionicons name="map-outline" size={18} color={C.primaryText} />
-            <Text style={{ color: C.primaryText, fontWeight: "600" }}>Show on map</Text>
+            <Text style={{ color: C.primaryText, fontWeight: "600" }}>{t("showOnMap")}</Text>
           </Pressable>
         </View>
 
         <Input
           value={q}
           onChangeText={setQ}
-          placeholder={tab === "clinic" ? "Search clinic or area…" : "Search doctor name…"}
+          placeholder={tab === "clinic" ? t("searchClinicPlace") : t("searchDoctorPlace")}
         />
 
         {/* CUSTOM DROP-DOWN TRIGGER */}
@@ -125,7 +125,7 @@ export default function ClinicSearchScreen({
             }}
           >
             <Text style={{ color: selectedSpec ? C.ink : C.ink3, fontSize: 15 }}>
-              {selectedSpec || "All specialties"}
+              {selectedSpec || t("allSpecialties")}
             </Text>
             <Ionicons name="chevron-down" size={20} color={C.ink2} />
           </Pressable>
@@ -134,7 +134,7 @@ export default function ClinicSearchScreen({
         {loading && <ActivityIndicator color={C.primary} style={{ marginTop: S.lg }} />}
 
         {!loading && tab === "clinic" && clinics.length === 0 && (
-          <EmptyState icon="business-outline" title="No clinics found" description="Try a different name or area." />
+          <EmptyState icon="business-outline" title={t("noClinicsFound")} description="Try a different name or area." />
         )}
         {!loading && tab === "clinic" && clinics.map((c) => (
           <Pressable key={c.id} onPress={() => onSelectClinic(c.id)} style={{ marginBottom: S.sm }}>
@@ -145,14 +145,14 @@ export default function ClinicSearchScreen({
               </View>
               <Text style={[T.caption, { marginTop: 4 }]}>{c.address}</Text>
               <Pressable onPress={() => onViewClinic(c.id)} style={{ marginTop: S.sm }}>
-                <Text style={[T.captionStrong, { color: C.primaryText }]}>View details</Text>
+                <Text style={[T.captionStrong, { color: C.primaryText }]}>{t("viewDetails")}</Text>
               </Pressable>
             </Card>
           </Pressable>
         ))}
 
         {!loading && tab === "doctor" && doctors.length === 0 && (
-          <EmptyState icon="medkit-outline" title="No doctors found" description="Try a different name or specialty." />
+          <EmptyState icon="medkit-outline" title={t("noDoctorsFound")} description="Try a different name or specialty." />
         )}
         {!loading && tab === "doctor" && doctors.map((d) => (
           <Pressable key={d.id} onPress={() => onSelectDoctor(d.id)} style={{ marginBottom: S.sm }}>

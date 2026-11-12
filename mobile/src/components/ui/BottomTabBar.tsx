@@ -5,7 +5,7 @@ import { useTheme } from "../../ThemeProvider";
 import { useLanguage } from "../../LanguageProvider"; // <-- Import the hook
 import { S } from "../../theme";
 
-export function BottomTabBar({ currentTab, navigation }: { currentTab: "Home" | "Clips" | "More", navigation: any }) {
+export function BottomTabBar({ currentTab, navigation }: { currentTab: "Home" | "Clips" | "Profile" | "More", navigation: any }) {
   const { C } = useTheme();
   const { t } = useLanguage(); // <-- Initialize the hook
   const insets = useSafeAreaInsets();
@@ -42,6 +42,7 @@ export function BottomTabBar({ currentTab, navigation }: { currentTab: "Home" | 
         </Pressable>
       </View>
 
+      <Tab icon="person" label={t("profile")} tabName="Profile" />
       <Tab icon="ellipsis-horizontal" label={t("more")} tabName="More" />
     </View>
   );

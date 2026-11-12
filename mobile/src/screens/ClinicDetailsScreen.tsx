@@ -50,12 +50,12 @@ export default function ClinicDetailsScreen({ clinicId, onBack, onOpenLocation }
   }
 
   if (loading) return <LoadingScreen />;
-  if (!clinic) return <Screen><Header title="Clinic" onBack={onBack} /><Text style={{ padding: S.lg }}>Clinic not found.</Text></Screen>;
+  if (!clinic) return <Screen><Header title={t("clinic")} onBack={onBack} /><Text style={{ padding: S.lg }}>Clinic not found.</Text></Screen>;
 
   const info = [
-    { label: "Address", value: clinic.address },
-    { label: "Phone", value: clinic.phone },
-    { label: "Open hours", value: clinic.generalHours },
+    { label: t("address"), value: clinic.address },
+    { label: t("phone"), value: clinic.phone },
+    { label: t("openHours"), value: clinic.generalHours },
   ].filter((i) => !!i.value);
 
   return (
@@ -77,18 +77,18 @@ export default function ClinicDetailsScreen({ clinicId, onBack, onOpenLocation }
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: S.md }}>
               <Ionicons name="star" size={16} color={C.warning} />
               <Text style={T.bodyStrong}>{clinic.rating}</Text>
-              <Text style={T.caption}>({clinic.ratingCount ?? 0} reviews)</Text>
+              <Text style={T.caption}>({clinic.ratingCount ?? 0} {t("reviews")})</Text>
             </View>
           )}
 
           <View style={{ marginTop: S.lg }}>
-            <Button title="View on map & directions" icon="map-outline" variant="secondary" onPress={onOpenLocation} />
+            <Button title={t("viewOnMap")} icon="map-outline" variant="secondary" onPress={onOpenLocation} />
           </View>
         </Card>
 
         {media.length > 0 && (
           <>
-            <Section title="Clinic introduction" />
+            <Section title={t("clinicIntro")} />
             {media.map((m) => {
               const vid = m.type === "VIDEO" ? extractYouTubeId(m.url) : null;
               if (!vid) return null;
@@ -102,7 +102,7 @@ export default function ClinicDetailsScreen({ clinicId, onBack, onOpenLocation }
           </>
         )}
         {media.length === 0 && (
-          <Text style={[T.caption, { marginTop: S.lg }]}>No media available for this clinic.</Text>
+          <Text style={[T.caption, { marginTop: S.lg }]}>{t("noMedia")}</Text>
         )}
       </ScrollView>
     </Screen>

@@ -52,7 +52,7 @@ export default function ForgotPasswordScreen({ onBack, onDone }: { onBack: () =>
   return (
     <Screen>
       <Header
-        title="Reset your password"
+        title={t("resetPassword")}
         subtitle={step === "request" ? "Choose how to receive your code" : "Enter the code we sent you"}
         onBack={onBack}
       />
@@ -63,10 +63,10 @@ export default function ForgotPasswordScreen({ onBack, onDone }: { onBack: () =>
           {step === "request" && (
             <View style={{ flexDirection: "row", gap: 10, marginBottom: 20 }}>
               <Pressable onPress={() => setChannel("EMAIL")} style={{ flex: 1, padding: 12, backgroundColor: channel === "EMAIL" ? "#2563EB" : "#F3F4F6", borderRadius: 8, alignItems: "center" }}>
-                <Text style={{ color: channel === "EMAIL" ? "white" : "black", fontWeight: "600" }}>Email</Text>
+                <Text style={{ color: channel === "EMAIL" ? "white" : "black", fontWeight: "600" }}>{t("email")}</Text>
               </Pressable>
               <Pressable onPress={() => setChannel("PHONE")} style={{ flex: 1, padding: 12, backgroundColor: channel === "PHONE" ? "#2563EB" : "#F3F4F6", borderRadius: 8, alignItems: "center" }}>
-                <Text style={{ color: channel === "PHONE" ? "white" : "black", fontWeight: "600" }}>Phone</Text>
+                <Text style={{ color: channel === "PHONE" ? "white" : "black", fontWeight: "600" }}>{t("phone")}</Text>
               </Pressable>
             </View>
           )}
@@ -83,13 +83,13 @@ export default function ForgotPasswordScreen({ onBack, onDone }: { onBack: () =>
           
           {step === "confirm" && (
             <>
-              <Input label="6-digit code" value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} />
-              <Input label="New password" value={newPassword} onChangeText={setNewPassword} secureTextEntry placeholder="At least 8 characters" />
+              <Input label={t("enterCode")} value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} />
+              <Input label={t("newPassword")} value={newPassword} onChangeText={setNewPassword} secureTextEntry placeholder="At least 8 characters" />
             </>
           )}
           
           <Button
-            title={step === "request" ? "Send code" : "Reset password"}
+            title={step === "request" ? t("sendCode") : t("resetPassword")}
             onPress={step === "request" ? sendCode : submitReset}
             loading={loading}
             style={{ marginTop: S.sm }}

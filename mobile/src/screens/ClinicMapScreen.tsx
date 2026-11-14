@@ -6,6 +6,7 @@ import { Screen, Header, Card, Button, Badge } from "../components/ui";
 import { api } from "../api/client";
 import { S, R } from "../theme";
 import { useTheme } from "../ThemeProvider";
+import { WebView } from "react-native-webview";
 
 let MapView: any = null, Marker: any = null, UrlTile: any = null;
 try { const m = require("react-native-maps"); MapView = m.default; Marker = m.Marker; UrlTile = m.UrlTile; } catch {}

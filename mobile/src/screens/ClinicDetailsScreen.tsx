@@ -6,6 +6,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Screen, Header, Card, Button, Section, LoadingScreen } from "../components/ui";
 import { api } from "../api/client";
 import { S, R } from "../theme";
+import { useLanguage } from "../LanguageProvider";
 import { useTheme } from "../ThemeProvider";
 
 function extractYouTubeId(url: string) {
@@ -21,6 +22,7 @@ export default function ClinicDetailsScreen({ clinicId, onBack, onOpenLocation }
   clinicId: number; onBack: () => void; onOpenLocation: () => void;
 }) {
   const { C, T } = useTheme();
+  const { t } = useLanguage();
   const [clinic, setClinic] = useState<any>(null);
   const [media, setMedia] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);

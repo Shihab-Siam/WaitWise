@@ -6,6 +6,7 @@ import { Screen, Header, Card, Input, EmptyState, Badge, Pagination } from "../c
 import { useTheme } from "../ThemeProvider";
 import { api } from "../api/client";
 import { S, R } from "../theme";
+import { useLanguage } from "../LanguageProvider";
 
 type Tab = "clinic" | "doctor";
 
@@ -16,6 +17,7 @@ export default function ClinicSearchScreen({
   onViewClinic: (id: number) => void; onOpenMap: () => void;
 }) {
   const { C, T } = useTheme();
+  const { t } = useLanguage();
   const [tab, setTab] = useState<Tab>("clinic");
   const [q, setQ] = useState("");
   const [clinics, setClinics] = useState<any[]>([]);
@@ -79,13 +81,13 @@ export default function ClinicSearchScreen({
       <Header title={t("findClinicOrDoctor")} onBack={onBack} />
       <View style={{ backgroundColor: C.surface, borderBottomWidth: 1, borderBottomColor: C.border }}>
         <View style={{ flexDirection: "row", paddingHorizontal: S.lg }}>
-          {(["clinic", "doctor"] as Tab[]).map((t) => (
-            <Pressable key={t} onPress={() => setTab(t)} style={{
+          {(["clinic", "doctor"] as Tab[]).map((tabItem) => (
+            <Pressable key={tabItem} onPress={() => setTab(tabItem)} style={{
               flex: 1, paddingVertical: S.md, alignItems: "center",
-              borderBottomWidth: 2, borderBottomColor: tab === t ? C.primary : "transparent",
+              borderBottomWidth: 2, borderBottomColor: tab === tabItem ? C.primary : "transparent",
             }}>
-              <Text style={{ fontWeight: "600", color: tab === t ? C.primaryText : C.ink2, fontSize: 14 }}>
-                By {t === "clinic" ? t("byClinic") : t("byDoctor")}
+              <Text style={{ fontWeight: "600", color: tab === tabItem ? C.primaryText : C.ink2, fontSize: 14 }}>
+                {tabItem === "clinic" ? t("byClinic") : t("byDoctor")}
               </Text>
             </Pressable>
           ))}

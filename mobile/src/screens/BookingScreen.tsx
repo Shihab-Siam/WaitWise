@@ -9,6 +9,7 @@ import { useTheme } from "../ThemeProvider";
 import { api } from "../api/client";
 import { S, R } from "../theme";
 import * as Haptics from "expo-haptics";
+import { useLanguage } from "../LanguageProvider";
 
 type Shift = "MORNING" | "NIGHT";
 type Slot = { minute: number; key: string; label: string };
@@ -41,6 +42,7 @@ export default function BookingScreen({
   clinicId, doctorId, onBack, onBooked,
 }: { clinicId?: number; doctorId?: number; onBack: () => void; onBooked: (id: number) => void }) {
   const { C, T, mode } = useTheme();
+  const { t } = useLanguage();
   const [symptoms, setSymptoms] = useState("");
   const [notes, setNotes] = useState("");
   const [clinic, setClinic] = useState<any>(null);

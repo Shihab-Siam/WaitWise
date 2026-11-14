@@ -66,7 +66,7 @@ export default function AiAssistantScreen({
     try {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
       if (!permission.granted) return Alert.alert("Permission Denied", "We need camera access.");
-      const result = await ImagePicker.launchCameraAsync({ quality: 0.5 });
+      const result = await ImagePicker.launchCameraAsync({ quality: 0.3 });
       await processImageResult(result);
     } catch (err) {
       Alert.alert("Error", "Failed to open camera.");
@@ -77,7 +77,7 @@ export default function AiAssistantScreen({
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) return Alert.alert("Permission Denied", "We need gallery access.");
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.5 });
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.3 });
       await processImageResult(result);
     } catch (err) {
       Alert.alert("Error", "Failed to open gallery.");

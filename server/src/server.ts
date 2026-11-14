@@ -20,6 +20,7 @@ import uploadRoutes from "./routes/upload.routes.ts";
 import clipsRoutes from "./routes/clips.routes.ts";
 import recordsRoutes from "./routes/records.routes.ts";
 import profileRoutes from "./routes/profile.routes.ts";
+import { graphqlMiddleware } from "./routes/graphql.routes.ts";
 
 dotenv.config();
 
@@ -27,6 +28,7 @@ const app = express();
 app.use(cors());
 app.use(express.json({ limit: '20mb' }));
 app.use(express.urlencoded({ limit: '20mb', extended: true }));
+app.use("/graphql", graphqlMiddleware);
 
 app.get("/", (_req, res) => {
   res.json({ message: "WaitWise API is running", version: "0.1.0" });

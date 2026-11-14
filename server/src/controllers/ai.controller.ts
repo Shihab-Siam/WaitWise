@@ -21,8 +21,11 @@ export async function ask(req: Request, res: Response, next: NextFunction) {
     const parsed = askSchema.parse(req.body);
 
     const appt = await db.orm.public.Appointment.where({ id: parsed.appointmentId }).first();
-    if (!appt) { res.status(404).json({ error: "Appointment not found" }); return; }
-    if (appt.patientId !== user.sub) { res.status(403).json({ error: "Not your appointment" }); return; }
+    // If appointmentId is 0 (global scan), skip the appointment check
+    if (parsed.appointmentId !== 0) {
+      if (!appt) { res.status(404).json({ error: "Appointment not found" }); return; }
+      if (appt.patientId !== user.sub) { res.status(403).json({ error: "Not your appointment" }); return; }
+    }    
 
     const [doctor, clinic, patient] = await Promise.all([
       db.orm.public.Doctor.where({ id: appt.doctorId }).first(),

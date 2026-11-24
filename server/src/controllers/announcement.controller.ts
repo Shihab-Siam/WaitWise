@@ -4,10 +4,11 @@ import * as announcementService from "../services/announcement.service.ts";
 import { db } from "../prisma/db.ts";
 
 const createSchema = z.object({
-  clinicId: z.number().int().positive(),
-  message: z.string().min(3).max(280),
+  // Using z.coerce.number() converts strings to numbers automatically
+  clinicId: z.coerce.number().int().positive(),
+  message: z.string().min(3, "Message is too short").max(280),
   severity: z.enum(["INFO", "WARNING", "CRITICAL"]).optional(),
-  activeMinutes: z.number().int().positive().optional(),
+  activeMinutes: z.coerce.number().int().positive().optional(),
 });
 
 export async function create(req: Request, res: Response, next: NextFunction) {
@@ -19,7 +20,9 @@ export async function create(req: Request, res: Response, next: NextFunction) {
     const assignments = await db.orm.public.StaffAssignment
       .where({ userId: user.sub })
       .all();
-    const allowedClinicIds = new Set(assignments.map((a: any) => a.clinicId));
+      
+    const allowedClinicIds = new Set(assignments.map((a: any) => Number(a.clinicId)));
+    
     if (allowedClinicIds.size === 0 || !allowedClinicIds.has(parsed.clinicId)) {
       res.status(403).json({ error: "You are not assigned to this clinic" });
       return;

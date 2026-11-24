@@ -45,11 +45,26 @@ export default function StaffAnnouncementsScreen({ onBack }: { onBack: () => voi
   async function refresh() { setRefreshing(true); await load(); setRefreshing(false); }
 
   async function post() {
-    if (!message.trim() || !selectedClinic) return Alert.alert("Missing info", "Pick a clinic and type a message.");
+    if (!message.trim() || !selectedClinic) 
+      return Alert.alert("Missing info", "Pick a clinic and type a message.");
+      
     setPosting(true);
-    try { await createAnnouncement({ clinicId: selectedClinic, message: message.trim(), severity, activeMinutes: duration }); setMessage(""); await load(); }
-    catch (err: any) { Alert.alert("Failed", err?.response?.data?.error || err.message); }
-    finally { setPosting(false); }
+    try { 
+      await createAnnouncement({ 
+        clinicId: Number(selectedClinic), // Force number
+        message: message.trim(), 
+        severity, 
+        activeMinutes: Number(duration) // Force number
+      }); 
+      setMessage(""); 
+      await load(); 
+    }
+    catch (err: any) { 
+      Alert.alert("Failed", err?.response?.data?.error || err.message); 
+    }
+    finally { 
+      setPosting(false); 
+    }
   }
 
   function remove(id: number) {

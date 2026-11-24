@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { View, Text, ScrollView, Linking, Alert, ActivityIndicator } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Location from "expo-location";
@@ -8,6 +8,8 @@ import { api } from "../api/client";
 import { getRoute, RouteResult } from "../services/routing";
 import { S, R } from "../theme";
 import { useTheme } from "../ThemeProvider";
+import { WebView } from "react-native-webview";
+import Constants from "expo-constants";
 
 let MapView: any = null, Marker: any = null, Polyline: any = null, UrlTile: any = null;
 try { const m = require("react-native-maps"); MapView = m.default; Marker = m.Marker; Polyline = m.Polyline; UrlTile = m.UrlTile; } catch {}
@@ -25,6 +27,8 @@ export default function ClinicLocationScreen({ clinicId, onBack, onBook }: {
   const [perm, setPerm] = useState<"pending" | "granted" | "denied">("pending");
   const [loading, setLoading] = useState(true);
   const insets = useSafeAreaInsets();
+
+  const isExpoGo = Constants.appOwnership === "expo";
 
   useEffect(() => {
     (async () => {
@@ -52,10 +56,64 @@ export default function ClinicLocationScreen({ clinicId, onBack, onBook }: {
     Linking.openURL(url).catch(() => Alert.alert("Couldn't open Google Maps"));
   }
 
+  // WE USE USEMEMO HERE SO THE MAP DOESN'T RELOAD WHEN OTHER STATE CHANGES
+  const htmlContent = useMemo(() => {
+    if (!clinic) return "";
+    
+    return `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+        <style>
+          body { padding: 0; margin: 0; background-color: #E5E7EB; }
+          #map { height: 100vh; width: 100vw; }
+          .pin-clinic { background-color: #EF4444; width: 18px; height: 18px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.4); }
+          .pin-user { background-color: #3B82F6; width: 18px; height: 18px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.4); }
+        </style>
+      </head>
+      <body>
+        <div id="map"></div>
+        <script>
+          var map = L.map('map', { zoomControl: false, attributionControl: false });
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+          
+          var bounds = [];
+          
+          // Clinic Marker (RED)
+          var clinicIcon = L.divIcon({ className: 'custom', html: '<div class="pin-clinic"></div>', iconSize: [24, 24], iconAnchor: [12, 12] });
+          L.marker([${clinic.latitude}, ${clinic.longitude}], {icon: clinicIcon}).addTo(map).bindPopup("${clinic.name}");
+          bounds.push([${clinic.latitude}, ${clinic.longitude}]);
+
+          // User Marker (BLUE) & Route
+          ${userLoc ? `
+            var userIcon = L.divIcon({ className: 'custom', html: '<div class="pin-user"></div>', iconSize: [24, 24], iconAnchor: [12, 12] });
+            L.marker([${userLoc.lat}, ${userLoc.lng}], {icon: userIcon}).addTo(map).bindPopup("You are here");
+            bounds.push([${userLoc.lat}, ${userLoc.lng}]);
+          ` : ''}
+
+          // Draw Route (GREEN)
+          ${driveRoute && driveRoute.polyline.length > 0 ? `
+            var routeCoords = ${JSON.stringify(driveRoute.polyline.map(p => [p.latitude, p.longitude]))};
+            L.polyline(routeCoords, {color: '#10B981', weight: 5, opacity: 0.8}).addTo(map);
+            routeCoords.forEach(coord => bounds.push(coord));
+          ` : ''}
+
+          if (bounds.length > 0) {
+            map.fitBounds(bounds, { padding: [50, 50] });
+          }
+        </script>
+      </body>
+      </html>
+    `;
+  }, [clinic, userLoc, driveRoute]);
+
   if (loading) return <LoadingScreen />;
   if (!clinic) return <Screen><Header title="Location" onBack={onBack} /><Text style={{ padding: S.lg }}>Clinic not found.</Text></Screen>;
 
-  const fallback = !MapView;
+  const fallback = isExpoGo || !MapView;
 
   return (
     <Screen>
@@ -72,11 +130,18 @@ export default function ClinicLocationScreen({ clinicId, onBack, onBook }: {
             </MapView>
           </View>
         ) : (
-          <Card style={{ margin: S.lg, alignItems: "center" }}>
-            <Ionicons name="map-outline" size={32} color={C.ink3} />
-            <Text style={[T.bodyStrong, { marginTop: S.sm }]}>Map preview unavailable in Expo Go</Text>
-            <Text style={[T.caption, { textAlign: "center", marginTop: 4 }]}>Distance and directions still work below. Build the APK to see the map.</Text>
-          </Card>
+          <View style={{ height: 260, margin: S.lg, borderRadius: R.lg, overflow: "hidden", backgroundColor: "#E5E7EB" }}>
+             <WebView
+                originWhitelist={['*']}
+                source={{ html: htmlContent }}
+                style={{ flex: 1 }}
+                startInLoadingState={true}
+                renderLoading={() => <ActivityIndicator style={{ flex: 1 }} color={C.primary} />}
+                // THIS FIXES THE SCROLLING ISSUE
+                scrollEnabled={false} 
+                bounces={false}
+             />
+          </View>
         )}
 
         <View style={{ paddingHorizontal: S.lg }}>
@@ -97,12 +162,6 @@ export default function ClinicLocationScreen({ clinicId, onBack, onBook }: {
                 </Text>
               </View>
             )}
-            {perm === "denied" && (
-              <View style={{ backgroundColor: C.warningBg, padding: S.md, borderRadius: R.md, marginTop: S.md }}>
-                <Text style={[T.caption, { color: C.warning }]}>Enable location to see distance and travel time.</Text>
-              </View>
-            )}
-            {perm === "pending" && <ActivityIndicator style={{ marginTop: S.md }} color={C.primary} />}
           </Card>
 
           <Button title="Open in Google Maps" icon="open-outline" variant="secondary" onPress={openInGoogleMaps} style={{ marginBottom: S.sm }} />

@@ -9,7 +9,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ...config.android,
     config: {
       googleMaps: {
-        apiKey: process.env.EXPO_PUBLIC_GOOGLE_MAPS_KEY ?? "",
+        apiKey: "AIzaSyDsEnP1Ogmi2koZec81SqmEY35iiukztPo",
       },
     },
   },

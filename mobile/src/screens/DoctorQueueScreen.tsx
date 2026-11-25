@@ -5,6 +5,7 @@ import { Screen, Header, Card, Badge } from "../components/ui";
 import { api } from "../api/client";
 import { S, R } from "../theme";
 import { useTheme } from "../ThemeProvider";
+import { useLanguage } from "../LanguageProvider";
 
 type Token = { appointmentId: number; tokenNumber: number; liveStatus: string; isMe: boolean; shift: "MORNING" | "NIGHT"; delaySeconds?: number; position?: number; totalForDay?: number };
 type QueueData = { doctorId: number; doctorName: string; specialization: string | null; roomNumber: string | null; clinicName: string; date: string; tokens: Token[]; totalTokens: number };
@@ -27,6 +28,7 @@ function statusMeta(s: string): { label: string; variant: "success" | "primary" 
 
 export default function DoctorQueueScreen({ doctorId, onBack }: { doctorId: number; onBack: () => void }) {
   const { C, T } = useTheme();
+  const { t } = useLanguage();  
   const [data, setData] = useState<QueueData | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);

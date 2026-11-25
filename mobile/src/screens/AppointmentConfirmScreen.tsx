@@ -8,6 +8,7 @@ import { useTheme } from "../ThemeProvider";
 import { api } from "../api/client";
 import { S, R } from "../theme";
 import { LinearGradient } from "expo-linear-gradient";
+import { useLanguage } from "../LanguageProvider";
 
 function formatMinutes(m: number) {
   const h = Math.floor(m / 60), mm = m % 60, ampm = h < 12 ? "AM" : "PM";
@@ -33,6 +34,7 @@ export default function AppointmentConfirmScreen({
 }: {
   appointmentId: number; onViewQueue: (doctorId: number) => void; onDone: () => void; onOpenAi: () => void;
 }) {
+  const { t } = useLanguage();
   const { C, T } = useTheme();
   const [appointment, setAppointment] = useState<any>(null);
   const [prediction, setPrediction] = useState<any>(null);

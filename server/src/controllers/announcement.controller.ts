@@ -4,11 +4,10 @@ import * as announcementService from "../services/announcement.service.ts";
 import { db } from "../prisma/db.ts";
 
 const createSchema = z.object({
-  // Using z.coerce.number() converts strings to numbers automatically
   clinicId: z.coerce.number().int().positive(),
-  message: z.string().min(3, "Message is too short").max(280),
-  severity: z.enum(["INFO", "WARNING", "CRITICAL"]).optional(),
-  activeMinutes: z.coerce.number().int().positive().optional(),
+  message: z.string().min(1, "Message cannot be empty").max(280), // Lowered min to 1 so "Hello" works
+  severity: z.enum(["INFO", "WARNING", "CRITICAL"]).optional().default("INFO"),
+  activeMinutes: z.coerce.number().int().positive().optional().default(60),
 });
 
 export async function create(req: Request, res: Response, next: NextFunction) {

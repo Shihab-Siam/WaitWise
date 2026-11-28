@@ -9,13 +9,19 @@ import { SOCKET_URL } from "../config";
 import { getPost, addComment, react, ratePost, PostDetail } from "../api/community";
 import { S, R } from "../theme";
 import { useTheme } from "../ThemeProvider";
+import { useLanguage } from "../LanguageProvider";
 
 export default function PostDetailScreen({ postId, onBack }: { postId: number; onBack: () => void }) {
+  const { t } = useLanguage();
   const { C, T } = useTheme();
   const [post, setPost] = useState<PostDetail | null>(null);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  
+  // NEW: Track the user's own rating locally for instant feedback
+  const [userRating, setUserRating] = useState(0);
+  
   const insets = useSafeAreaInsets();
 
   const pill = {
@@ -23,15 +29,12 @@ export default function PostDetailScreen({ postId, onBack }: { postId: number; o
     backgroundColor: C.primaryTint, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999,
   };
 
-  const starBtn = {
-    flex: 1, alignItems: "center" as const, justifyContent: "center" as const,
-    flexDirection: "row" as const, gap: 2,
-    padding: 10, borderRadius: 8, backgroundColor: C.warningTint,
-  };
-
   const load = useCallback(async () => {
     try { 
-      setPost(await getPost(postId)); 
+      const data = await getPost(postId); 
+      setPost(data); 
+      // If the backend returns the user's specific rating, set it here
+      // setUserRating(data.userRating || 0);
     } catch (err: any) { 
       Alert.alert("Load failed", err?.response?.data?.error || err.message); 
     }
@@ -45,6 +48,17 @@ export default function PostDetailScreen({ postId, onBack }: { postId: number; o
     setRefreshing(true);
     await load();
     setRefreshing(false);
+  }
+
+  // NEW: Handle rating with instant UI feedback
+  async function handleRate(score: number) {
+    setUserRating(score); // Instantly fill the stars
+    try {
+      await ratePost(postId, score);
+    } catch (err: any) {
+      Alert.alert("Rating failed", err?.response?.data?.error || err.message);
+      setUserRating(0); // Revert on failure
+    }
   }
 
   useEffect(() => {
@@ -99,7 +113,8 @@ export default function PostDetailScreen({ postId, onBack }: { postId: number; o
           <Text style={T.captionStrong}>{post.author?.name}</Text>
           <Text style={[T.body, { marginTop: 8, marginBottom: S.lg }]}>{post.content}</Text>
 
-          <View style={{ flexDirection: "row", gap: S.sm, marginBottom: S.md }}>
+          {/* Like / Dislike Row */}
+          <View style={{ flexDirection: "row", gap: S.sm, marginBottom: S.lg }}>
             <Pressable onPress={() => react({ postId, type: "LIKE" })} style={pill}>
               <Ionicons name="thumbs-up-outline" size={16} color={C.primaryText} />
               <Text style={[T.captionStrong, { color: C.primaryText }]}>{post.likes}</Text>
@@ -110,14 +125,25 @@ export default function PostDetailScreen({ postId, onBack }: { postId: number; o
             </Pressable>
           </View>
 
-          <Text style={[T.caption, { marginBottom: S.sm }]}>{t("ratePost")}</Text>
-          <View style={{ flexDirection: "row", gap: S.sm }}>
-            {[1, 2, 3, 4, 5].map((n) => (
-              <Pressable key={n} onPress={() => ratePost(postId, n)} style={starBtn}>
-                <Text style={{ color: C.warning, fontWeight: "700", fontSize: 12 }}>{n}</Text>
-                <Ionicons name="star" size={12} color={C.warning} />
-              </Pressable>
-            ))}
+          {/* PROFESSIONAL RATING SYSTEM */}
+          <View style={{ borderTopWidth: 1, borderTopColor: C.border, paddingTop: S.md }}>
+            <Text style={[T.bodyStrong, { marginBottom: S.sm }]}>Rate this post</Text>
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <Pressable key={n} onPress={() => handleRate(n)} hitSlop={10}>
+                  <Ionicons
+                    name={n <= userRating ? "star" : "star-outline"}
+                    size={32}
+                    color={C.warning}
+                  />
+                </Pressable>
+              ))}
+            </View>
+            {post.rating != null && (
+              <Text style={[T.caption, { marginTop: S.sm, color: C.ink2 }]}>
+                Average Rating: {Number(post.rating).toFixed(1)} / 5
+              </Text>
+            )}
           </View>
         </Card>
 

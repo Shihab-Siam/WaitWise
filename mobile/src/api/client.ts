@@ -20,7 +20,7 @@ api.interceptors.request.use(async (config) => {
 api.interceptors.response.use(
   (res) => res,
   async (err) => {
-    if (err.response?.status === 401) {
+    if (err.response?.status === 401 && !err.config.url.includes("/auth/login")) {
       await clearToken();
     }
     return Promise.reject(err);

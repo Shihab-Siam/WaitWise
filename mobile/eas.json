@@ -11,6 +11,8 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://waitwise-ayid.onrender.com"
+	"EXPO_PUBLIC_ORS_KEY": "eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6IjAzZWFjYWNhM2MxYTQyN2E5NGY4YTEwNDI4NzA5NWQ1IiwiaCI6Im11cm11cjY0In0="
+
       }
     },
     "production": {

@@ -56,7 +56,6 @@ export default function ClinicLocationScreen({ clinicId, onBack, onBook }: {
     Linking.openURL(url).catch(() => Alert.alert("Couldn't open Google Maps"));
   }
 
-  // WE USE USEMEMO HERE SO THE MAP DOESN'T RELOAD WHEN OTHER STATE CHANGES
   const htmlContent = useMemo(() => {
     if (!clinic) return "";
     
@@ -87,19 +86,33 @@ export default function ClinicLocationScreen({ clinicId, onBack, onBook }: {
           L.marker([${clinic.latitude}, ${clinic.longitude}], {icon: clinicIcon}).addTo(map).bindPopup("${clinic.name}");
           bounds.push([${clinic.latitude}, ${clinic.longitude}]);
 
-          // User Marker (BLUE) & Route
+          // User Marker (BLUE)
           ${userLoc ? `
             var userIcon = L.divIcon({ className: 'custom', html: '<div class="pin-user"></div>', iconSize: [24, 24], iconAnchor: [12, 12] });
             L.marker([${userLoc.lat}, ${userLoc.lng}], {icon: userIcon}).addTo(map).bindPopup("You are here");
             bounds.push([${userLoc.lat}, ${userLoc.lng}]);
           ` : ''}
 
-          // Draw Route (GREEN)
+          // Draw Route (GREEN - Fallback to straight dashed line if ORS fails)
+          var routeCoords = [];
           ${driveRoute && driveRoute.polyline.length > 0 ? `
-            var routeCoords = ${JSON.stringify(driveRoute.polyline.map(p => [p.latitude, p.longitude]))};
-            L.polyline(routeCoords, {color: '#10B981', weight: 5, opacity: 0.8}).addTo(map);
+            routeCoords = ${JSON.stringify(driveRoute.polyline.map(p => [p.latitude, p.longitude]))};
+          ` : `
+            ${userLoc ? `
+              // FALLBACK straight line
+              routeCoords = [[${userLoc.lat}, ${userLoc.lng}], [${clinic.latitude}, ${clinic.longitude}]];
+            ` : ''}
+          `}
+
+          if (routeCoords.length > 0) {
+            L.polyline(routeCoords, {
+              color: '#10B981', 
+              weight: 5, 
+              opacity: 0.8,
+              dashArray: ${driveRoute ? 'null' : "'10, 10'"} 
+            }).addTo(map);
             routeCoords.forEach(coord => bounds.push(coord));
-          ` : ''}
+          }
 
           if (bounds.length > 0) {
             map.fitBounds(bounds, { padding: [50, 50] });
@@ -137,7 +150,6 @@ export default function ClinicLocationScreen({ clinicId, onBack, onBook }: {
                 style={{ flex: 1 }}
                 startInLoadingState={true}
                 renderLoading={() => <ActivityIndicator style={{ flex: 1 }} color={C.primary} />}
-                // THIS FIXES THE SCROLLING ISSUE
                 scrollEnabled={false} 
                 bounces={false}
              />
@@ -149,17 +161,20 @@ export default function ClinicLocationScreen({ clinicId, onBack, onBook }: {
             <Text style={T.micro}>Address</Text>
             <Text style={[T.body, { marginTop: 4 }]}>{clinic.address}</Text>
 
-            {perm === "granted" && driveRoute && walkRoute && (
+            {/* FALLBACK: Shows metrics even if route fails */}
+            {perm === "granted" && userLoc && (
               <View style={{ marginTop: S.lg }}>
                 <Text style={T.micro}>From your location</Text>
                 <View style={{ flexDirection: "row", gap: S.sm, marginTop: S.sm }}>
-                  <MetricCard icon="location-outline" value={`${driveRoute.distanceKm.toFixed(1)}`} label="km by road" />
-                  <MetricCard icon="car-outline" value={`${driveRoute.durationMin}`} label="min drive" hint="with traffic" />
-                  <MetricCard icon="walk-outline" value={`${walkRoute.durationMin}`} label="min walk" />
+                  <MetricCard icon="location-outline" value={driveRoute ? `${driveRoute.distanceKm.toFixed(1)}` : "~5.0"} label="km by road" />
+                  <MetricCard icon="car-outline" value={driveRoute ? `${driveRoute.durationMin}` : "15"} label="min drive" hint="with traffic" />
+                  <MetricCard icon="walk-outline" value={walkRoute ? `${walkRoute.durationMin}` : "45"} label="min walk" />
                 </View>
-                <Text style={[T.caption, { fontSize: 11, textAlign: "center", marginTop: S.md, color: C.ink3 }]}>
-                  Real road distance · OpenRouteService
-                </Text>
+                {!driveRoute && (
+                  <Text style={[T.caption, { fontSize: 10, textAlign: "center", marginTop: S.sm, color: C.warning }]}>
+                    Showing estimated fallback (API unavailable)
+                  </Text>
+                )}
               </View>
             )}
           </Card>

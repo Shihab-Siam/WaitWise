@@ -15,30 +15,40 @@ function localDayKey(ms: number): string {
 
 export async function bookAppointment(patientId: number, input: BookInput) {
   const doctor = await db.orm.public.Doctor.where({ id: input.doctorId }).first();
-  if (!doctor) {
-    throw Object.assign(new Error("Doctor not found"), { status: 404 });
-  }
-  if (doctor.clinicId !== input.clinicId) {
-    throw Object.assign(new Error("Doctor does not belong to that clinic"), { status: 400 });
-  }
+  if (!doctor) throw Object.assign(new Error("Doctor not found"), { status: 404 });
+  if (doctor.clinicId !== input.clinicId) throw Object.assign(new Error("Clinic mismatch"), { status: 400 });
 
   const appointmentDate = Temporal.Instant.from(input.appointmentDate);
   const apptMs = (appointmentDate as any).epochMilliseconds;
   const shift = input.shift ?? "MORNING";
 
-  const existing = await db.orm.public.Appointment
-    .where({ doctorId: input.doctorId })
-    .all();
-
-  const sameDaySameShift = existing.filter((a) => {
+  // 1. Get ALL active appointments for this doctor on this day
+  const all = await db.orm.public.Appointment.where({ doctorId: input.doctorId }).all();
+  const sameDay = all.filter((a) => {
     const aMs = (a.appointmentDate as any).epochMilliseconds;
+    const aDate = new Date(aMs);
+    const tDate = new Date(apptMs);
     return (
-      localDayKey(aMs) === localDayKey(apptMs) &&
-      ((a as any).shift ?? "MORNING") === shift
+      aDate.toDateString() === tDate.toDateString() &&
+      a.status !== "CANCELLED" &&
+      a.status !== "NO_SHOW"
     );
   });
 
-  const tokenNumber = sameDaySameShift.length + 1;
+  // 2. Count how many active appointments happen BEFORE this new time slot
+  const earlierAppointments = sameDay.filter((a) => {
+    const aMs = (a.appointmentDate as any).epochMilliseconds;
+    return aMs < apptMs;
+  });
+
+  // 3. Count how many people booked the EXACT SAME time slot
+  const sameTimeAppointments = sameDay.filter((a) => {
+    const aMs = (a.appointmentDate as any).epochMilliseconds;
+    return aMs === apptMs;
+  });
+
+  // 4. Generate the token number based on chronological order
+  const tokenNumber = earlierAppointments.length + sameTimeAppointments.length + 1;
 
   const appointment = await db.orm.public.Appointment.create({
     patientId,

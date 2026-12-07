@@ -227,13 +227,13 @@ export async function cancelTokenizedAppointment(patientId: number, appointmentI
     );
 
     const queueEntry = await client.query<{ [column: string]: any; id: number }>(
-      `UPDATE public.queueentry SET "status" = 'CANCELLED', "updatedAt" = NOW()
+      `UPDATE public."queueEntry" SET "status" = 'CANCELLED', "updatedAt" = NOW()
         WHERE "appointmentId" = $1 AND "status" NOT IN ('COMPLETED', 'CANCELLED') RETURNING "id"`,
       [appointmentId],
     );
     if (queueEntry.rows[0]) {
       await client.query(
-        `INSERT INTO public.queueevent ("queueEntryId", "eventType", "timestamp", "metadata") VALUES ($1, 'CANCELLED', NOW(), $2)`,
+        `INSERT INTO public."queueEvent" ("queueEntryId", "eventType", "timestamp", "metadata") VALUES ($1, 'CANCELLED', NOW(), $2)`,
         [queueEntry.rows[0].id, JSON.stringify({ reason: 'PATIENT_CANCELLED' })],
       );
     }
@@ -282,13 +282,13 @@ export async function reissueTokenizedAppointment(appointmentId: number, doctorI
       [appointmentId],
     );
     const q = await client.query<{ [column: string]: any; id: number }>(
-      `UPDATE public.queueentry SET "status" = 'CANCELLED', "updatedAt" = NOW()
+      `UPDATE public."queueEntry" SET "status" = 'CANCELLED', "updatedAt" = NOW()
         WHERE "appointmentId" = $1 AND "status" NOT IN ('COMPLETED', 'CANCELLED') RETURNING "id"`,
       [appointmentId],
     );
     if (q.rows[0]) {
       await client.query(
-        `INSERT INTO public.queueevent ("queueEntryId", "eventType", "timestamp", "metadata") VALUES ($1, 'CANCELLED', NOW(), $2)`,
+        `INSERT INTO public."queueEvent" ("queueEntryId", "eventType", "timestamp", "metadata") VALUES ($1, 'CANCELLED', NOW(), $2)`,
         [q.rows[0].id, JSON.stringify({ reason: 'STAFF_REISSUED' })],
       );
     }

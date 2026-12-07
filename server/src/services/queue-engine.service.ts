@@ -448,7 +448,7 @@ async function setPausedUnlocked(doctorId: number, dateKey: string, shift: Queue
       const pausedDurationMs = Math.max(0, Date.now() - new Date(priorControl.pausedAt).getTime());
       if (pausedDurationMs > 0) {
         await sqlPool.query(
-          `UPDATE public.queueentry AS qe
+          `UPDATE public."queueEntry" AS qe
               SET "startedAt" = CASE
                     WHEN qe."startedAt" IS NOT NULL THEN qe."startedAt" + ($2::double precision * INTERVAL '1 millisecond')
                     ELSE qe."startedAt"

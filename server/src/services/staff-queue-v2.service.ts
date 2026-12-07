@@ -1,10 +1,9 @@
 import { db } from "../prisma/db.ts";
 import { computeLiveStatus } from "./live-status.service.ts";
+import { dhakaDateKey } from "./appointment-token.service.ts";
 
-function todayMs() {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
+function todayDateKey() {
+  return dhakaDateKey(new Date());
 }
 
 export async function getStaffQueueV2(doctorId: number) {
@@ -16,21 +15,22 @@ export async function getStaffQueueV2(doctorId: number) {
   const clinic = await db.orm.public.Clinic.where({ id: doctor.clinicId }).first();
 
   const all = await db.orm.public.Appointment.all();
-  const today = todayMs();
+  const today = todayDateKey();
 
   const todayAppts = all
     .filter((a) => {
       if (a.doctorId !== doctorId) return false;
       if (a.status === "CANCELLED") return false;
       const ms = (a.appointmentDate as any).epochMilliseconds;
-      const d = new Date(ms);
-      d.setHours(0, 0, 0, 0);
-      return d.getTime() === today;
+      return dhakaDateKey(new Date(ms)) === today;
     })
     .sort((a, b) => {
+      const shiftA = ((a as any).shift ?? "MORNING") === "MORNING" ? 0 : 1;
+      const shiftB = ((b as any).shift ?? "MORNING") === "MORNING" ? 0 : 1;
+      if (shiftA !== shiftB) return shiftA - shiftB;
       const aMs = (a.appointmentDate as any).epochMilliseconds;
       const bMs = (b.appointmentDate as any).epochMilliseconds;
-      return aMs - bMs;
+      return aMs - bMs || a.tokenNumber - b.tokenNumber;
     });
 
   const users = await db.orm.public.User.all();
@@ -61,7 +61,7 @@ export async function getStaffQueueV2(doctorId: number) {
       patientPhone: patient?.phone ?? null,
       appointmentTime: apptDate.toISOString(),
       status: a.status,
-      liveStatus: live.liveStatus,
+      liveStatus: a.status === "NO_SHOW" ? "NO_SHOW" : live.liveStatus,
       delaySeconds: live.delaySeconds,
       position: live.position,
     };
@@ -82,7 +82,7 @@ export async function getStaffQueueV2(doctorId: number) {
     clinicName: clinic?.name ?? "",
     visitStartMinute: doctor.visitStartMinute,
     visitEndMinute: doctor.visitEndMinute,
-    date: new Date().toISOString().slice(0, 10),
+    date: today,
     tokens,
     stats: {
       total: tokens.length,

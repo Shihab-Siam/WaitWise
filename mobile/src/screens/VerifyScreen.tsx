@@ -3,25 +3,23 @@ import { View, Text, Alert, KeyboardAvoidingView, Platform, ScrollView, Pressabl
 import { Screen, Header, Button, Input } from "../components/ui";
 import { api } from "../api/client";
 import { S } from "../theme";
+import { useLanguage } from "../LanguageProvider";
 
 export default function VerifyScreen({ onBack }: { onBack: () => void }) {
+  const { t } = useLanguage();
   const [type, setType] = useState<"EMAIL" | "PHONE">("EMAIL");
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
-  const [demoCode, setDemoCode] = useState<string | null>(null);
 
   async function sendCode() {
     setLoading(true);
-    setDemoCode(null);
     try {
       const { data } = await api.post("/api/auth/otp/request", { type });
       
-      // If the backend returns the code (because email/SMS failed), show it!
-      if (data.devOtp) {
-        setDemoCode(data.devOtp);
-        Alert.alert("Demo Mode", `Provider failed. Use the code on screen.`);
-      } else {
+      if (data.sent) {
         Alert.alert("Success", `Code sent via ${type}. Check your ${type === "EMAIL" ? "inbox" : "messages"}.`);
+      } else {
+        Alert.alert("Delivery failed", "WaitWise could not deliver the code. Check provider configuration and try again.");
       }
     } catch (err: any) {
       // If the backend threw an error (e.g. "No phone on file"), show it
@@ -51,23 +49,15 @@ export default function VerifyScreen({ onBack }: { onBack: () => void }) {
         <ScrollView contentContainerStyle={{ padding: S.lg }}>
           
           <View style={{ flexDirection: "row", gap: 10, marginBottom: 20 }}>
-            <Pressable onPress={() => { setType("EMAIL"); setCode(""); setDemoCode(null); }} style={{ flex: 1, padding: 12, backgroundColor: type === "EMAIL" ? "#2563EB" : "#F3F4F6", borderRadius: 8, alignItems: "center" }}>
+            <Pressable onPress={() => { setType("EMAIL"); setCode(""); }} style={{ flex: 1, padding: 12, backgroundColor: type === "EMAIL" ? "#2563EB" : "#F3F4F6", borderRadius: 8, alignItems: "center" }}>
               <Text style={{ color: type === "EMAIL" ? "white" : "black", fontWeight: "600" }}>Email</Text>
             </Pressable>
-            <Pressable onPress={() => { setType("PHONE"); setCode(""); setDemoCode(null); }} style={{ flex: 1, padding: 12, backgroundColor: type === "PHONE" ? "#2563EB" : "#F3F4F6", borderRadius: 8, alignItems: "center" }}>
+            <Pressable onPress={() => { setType("PHONE"); setCode(""); }} style={{ flex: 1, padding: 12, backgroundColor: type === "PHONE" ? "#2563EB" : "#F3F4F6", borderRadius: 8, alignItems: "center" }}>
               <Text style={{ color: type === "PHONE" ? "white" : "black", fontWeight: "600" }}>Phone</Text>
             </Pressable>
           </View>
 
           <Button title={type === "EMAIL" ? t("sendEmailCode") : t("sendPhoneCode")} onPress={sendCode} loading={loading} />
-
-          {/* THE MAGIC FALLBACK BOX */}
-          {demoCode && (
-            <View style={{ padding: 16, backgroundColor: "#FEF3C7", borderRadius: 8, marginTop: 20, alignItems: "center", borderWidth: 1, borderColor: "#F59E0B" }}>
-              <Text style={{ color: "#92400E", fontWeight: "bold" }}>PROVIDER FAILED (Demo Fallback)</Text>
-              <Text style={{ fontSize: 32, fontWeight: "bold", color: "#92400E", marginTop: 8, letterSpacing: 4 }}>{demoCode}</Text>
-            </View>
-          )}
 
           <View style={{ marginTop: 20 }}>
             <Input label={t("enterCode")} value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} />

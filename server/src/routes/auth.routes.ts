@@ -6,6 +6,8 @@ const router = Router();
 
 router.post("/google", authController.googleSignup);
 router.post("/register", authController.register);
+router.post("/register/resend-otp", authController.resendRegistrationOtp);
+router.post("/register/verify-otp", authController.verifyRegistrationOtp);
 router.post("/login", authController.login);
 router.post("/refresh", authController.refresh);
 router.get("/check-username", authController.checkUsername);

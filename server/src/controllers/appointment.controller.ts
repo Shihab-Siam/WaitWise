@@ -1,13 +1,11 @@
 import type { Request, Response, NextFunction } from "express";
 import { z } from "zod";
 import * as appointmentService from "../services/appointment.service.ts";
-import { db } from "../prisma/db.ts";
-import { computeLiveStatus } from "../services/live-status.service.ts";
 
 export const bookSchema = z.object({
   doctorId: z.number().int().positive(),
   clinicId: z.number().int().positive(),
-  appointmentDate: z.string().min(1),
+  appointmentDate: z.string().datetime({ offset: true }),
   shift: z.enum(["MORNING", "NIGHT"]).default("MORNING"),
 });
 
@@ -25,8 +23,8 @@ export async function book(req: Request, res: Response, next: NextFunction) {
 export async function myAppointmentsLive(req: Request, res: Response, next: NextFunction) {
   try {
     const user = (req as any).user;
-    const page = Number(req.query.page) || 1;
-    const limit = Math.min(Number(req.query.limit) || 20, 50);
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.min(Math.max(1, Number(req.query.limit) || 20), 50);
     const result = await appointmentService.listMyAppointmentsWithLive(user.sub, page, limit);
     res.json(result);
   } catch (err) {
@@ -34,13 +32,36 @@ export async function myAppointmentsLive(req: Request, res: Response, next: Next
   }
 }
 
-// Keep old name for backwards compatibility
 export const myAppointments = myAppointmentsLive;
+
+
+export async function availability(req: Request, res: Response, next: NextFunction) {
+  try {
+    const doctorId = Number(req.query.doctorId);
+    const date = String(req.query.date ?? "");
+    const shift = String(req.query.shift ?? "MORNING");
+    if (!Number.isSafeInteger(doctorId) || doctorId <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !["MORNING", "NIGHT"].includes(shift)) {
+      res.status(400).json({ error: "Invalid slot availability request." });
+      return;
+    }
+    const result = await appointmentService.getSlotAvailability(doctorId, date, shift as "MORNING" | "NIGHT");
+    res.json(result);
+  } catch (err) { next(err); }
+}
 
 export async function detail(req: Request, res: Response, next: NextFunction) {
   try {
     const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      res.status(400).json({ error: "Invalid appointment ID" });
+      return;
+    }
     const appointment = await appointmentService.getAppointmentById(id);
+    const user = (req as any).user;
+    if (user.role === "PATIENT" && appointment.patientId !== user.sub) {
+      res.status(403).json({ error: "Not your appointment" });
+      return;
+    }
     res.json({ appointment });
   } catch (err) {
     next(err);
@@ -49,56 +70,14 @@ export async function detail(req: Request, res: Response, next: NextFunction) {
 
 export async function cancel(req: Request, res: Response, next: NextFunction) {
   try {
-    const user = (req as any).user;
     const id = Number(req.params.id);
-
-    const appointment = await db.orm.public.Appointment.where({ id }).first();
-
-    if (!appointment) {
-      res.status(404).json({ error: "Appointment not found" });
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      res.status(400).json({ error: "Invalid appointment ID" });
       return;
     }
-    if (appointment.patientId !== user.sub) {
-      res.status(403).json({ error: "Not your appointment" });
-      return;
-    }
-    if (["CANCELLED", "COMPLETED"].includes(appointment.status)) {
-      res.status(400).json({ error: "Cannot cancel this appointment" });
-      return;
-    }
-
-    const doctors = await db.orm.public.Doctor.all();
-    const doctor = doctors.find((d) => d.id === appointment.doctorId);
-
-    if (doctor) {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const todayMs = today.getTime();
-
-      const allToday = await db.orm.public.Appointment.all();
-      const todayAppts = allToday.filter((a) => {
-        const ms = (a.appointmentDate as any).epochMilliseconds;
-        const d = new Date(ms);
-        d.setHours(0, 0, 0, 0);
-        return d.getTime() === todayMs;
-      });
-
-      const status = computeLiveStatus(
-        appointment.id,
-        appointment.doctorId,
-        doctor.visitStartMinute ?? 540,
-        todayAppts
-      );
-
-      if (status.liveStatus === "SERVING" || status.liveStatus === "COMPLETED") {
-        res.status(400).json({ error: "Cannot cancel — service already started" });
-        return;
-      }
-    }
-
-    await db.orm.public.Appointment.where({ id }).update({ status: "CANCELLED" });
-
-    res.json({ success: true });
+    const user = (req as any).user;
+    const result = await appointmentService.cancelAppointment(user.sub, id);
+    res.json(result);
   } catch (err) {
     next(err);
   }

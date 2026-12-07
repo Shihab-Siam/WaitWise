@@ -188,6 +188,7 @@ model Appointment {
   doctorId        Int
   clinicId        Int
   appointmentDate DateTime
+  cancelledAt     DateTime?
   tokenNumber     Int
   status          AppointmentStatus @default(BOOKED)
   isWalkIn        Boolean           @default(false)
@@ -203,7 +204,6 @@ model Appointment {
   delayReports  DelayReport[]
   notifications Notification[]
 
-  @@unique([doctorId, appointmentDate, tokenNumber])
 }
 
 // ─── QueueEntry ───────────────────────────────────────────────

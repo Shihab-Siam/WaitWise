@@ -1,25 +1,18 @@
 {
-  "cli": {
-    "version": ">= 20.5.0",
-    "appVersionSource": "remote"
-  },
   "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      }
+    },
     "preview": {
       "distribution": "internal",
       "android": {
         "buildType": "apk"
-      },
-      "env": {
-        "EXPO_PUBLIC_API_URL": "https://waitwise-ayid.onrender.com"
-	"EXPO_PUBLIC_ORS_KEY": "eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6IjAzZWFjYWNhM2MxYTQyN2E5NGY4YTEwNDI4NzA5NWQ1IiwiaCI6Im11cm11cjY0In0="
-
       }
     },
-    "production": {
-      "autoIncrement": true
-    }
-  },
-  "submit": {
     "production": {}
   }
 }

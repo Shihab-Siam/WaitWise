@@ -21,13 +21,14 @@ import clipsRoutes from "./routes/clips.routes.ts";
 import recordsRoutes from "./routes/records.routes.ts";
 import profileRoutes from "./routes/profile.routes.ts";
 import { graphqlMiddleware } from "./routes/graphql.routes.ts";
+import { sqlPool } from "./prisma/sql.ts";
 
 dotenv.config();
 
 const app = express();
 app.use(cors());
-app.use(express.json({ limit: '20mb' }));
-app.use(express.urlencoded({ limit: '20mb', extended: true }));
+app.use(express.json({ limit: "20mb" }));
+app.use(express.urlencoded({ limit: "20mb", extended: true }));
 app.use("/graphql", graphqlMiddleware);
 
 app.get("/", (_req, res) => {
@@ -36,9 +37,15 @@ app.get("/", (_req, res) => {
 
 app.get("/health/db", async (_req, res) => {
   try {
-    const { db } = await import("./prisma/db.ts");
-    const users = await db.orm.public.User.take(1);
-    res.json({ status: "ok", db: "connected", userCount: users.length });
+    const result = await sqlPool.query<{ userCount: number }>(
+      'SELECT COUNT(*)::int AS "userCount" FROM public."user"',
+    );
+
+    res.json({
+      status: "ok",
+      db: "connected",
+      userCount: result.rows[0]?.userCount ?? 0,
+    });
   } catch (err) {
     console.error("DB health check failed:", err);
     res.status(500).json({

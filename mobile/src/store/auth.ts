@@ -27,6 +27,10 @@ export async function setRefreshToken(token: string) {
   await SecureStore.setItemAsync(REFRESH_KEY, token);
 }
 
+export async function getRefreshToken(): Promise<string | null> {
+  return SecureStore.getItemAsync(REFRESH_KEY);
+}
+
 export async function setUser(user: StoredUser) {
   await SecureStore.setItemAsync(USER_KEY, JSON.stringify(user));
 }
@@ -36,8 +40,21 @@ export async function getUser(): Promise<StoredUser | null> {
   return raw ? JSON.parse(raw) : null;
 }
 
+/** Store a complete authenticated session returned by login or token refresh. */
+export async function setSession(session: {
+  accessToken: string;
+  refreshToken: string;
+  user: StoredUser;
+}) {
+  await SecureStore.setItemAsync(TOKEN_KEY, session.accessToken);
+  await SecureStore.setItemAsync(REFRESH_KEY, session.refreshToken);
+  await SecureStore.setItemAsync(USER_KEY, JSON.stringify(session.user));
+}
+
 export async function clearToken() {
-  await SecureStore.deleteItemAsync(TOKEN_KEY);
-  await SecureStore.deleteItemAsync(REFRESH_KEY);
-  await SecureStore.deleteItemAsync(USER_KEY);
+  await Promise.all([
+    SecureStore.deleteItemAsync(TOKEN_KEY),
+    SecureStore.deleteItemAsync(REFRESH_KEY),
+    SecureStore.deleteItemAsync(USER_KEY),
+  ]);
 }

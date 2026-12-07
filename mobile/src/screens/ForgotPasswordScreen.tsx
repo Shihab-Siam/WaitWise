@@ -5,9 +5,11 @@ import { Screen, Header, Button, Input } from "../components/ui";
 import { requestPasswordReset, resetPassword } from "../api/auth";
 import { S, R } from "../theme";
 import { useTheme } from "../ThemeProvider";
+import { useLanguage } from "../LanguageProvider";
 
 export default function ForgotPasswordScreen({ onBack, onDone }: { onBack: () => void; onDone: () => void }) {
   const { C, T } = useTheme();
+  const { t } = useLanguage();
   const [step, setStep] = useState<"request" | "confirm">("request");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -29,7 +31,7 @@ export default function ForgotPasswordScreen({ onBack, onDone }: { onBack: () =>
 
     setLoading(true);
     try {
-      await requestPasswordReset(email.trim(), channel); // Passing channel
+      await requestPasswordReset(email.trim(), channel);
       setStep("confirm");
       Alert.alert("Code sent", `If that ${channel === 'EMAIL' ? 'email' : 'phone'} exists, a 6-digit code was sent.`);
     } catch (err: any) {
@@ -42,7 +44,7 @@ export default function ForgotPasswordScreen({ onBack, onDone }: { onBack: () =>
       return Alert.alert("Check your input", "Enter the 6-digit code and a password of 8+ characters");
     setLoading(true);
     try {
-      await resetPassword(email.trim(), code.trim(), newPassword);
+      await resetPassword(email.trim(), channel, code.trim(), newPassword);
       Alert.alert("Password reset", "You can now sign in with your new password", [{ text: "OK", onPress: onDone }]);
     } catch (err: any) {
       Alert.alert("Reset failed", err?.response?.data?.error || err.message);

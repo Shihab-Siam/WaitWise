@@ -1,5 +1,6 @@
 import { db } from "../prisma/db.ts";
-import { computeLiveStatus } from "./live-status.service.ts";
+import { getQueue } from "./queue-engine.service.ts";
+import { createTokenizedAppointment, cancelTokenizedAppointment, dhakaDateKey, getAppointmentSlotCounts } from "./appointment-token.service.ts";
 
 type BookInput = {
   doctorId: number;
@@ -8,59 +9,42 @@ type BookInput = {
   shift?: "MORNING" | "NIGHT";
 };
 
-function localDayKey(ms: number): string {
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
 export async function bookAppointment(patientId: number, input: BookInput) {
   const doctor = await db.orm.public.Doctor.where({ id: input.doctorId }).first();
   if (!doctor) throw Object.assign(new Error("Doctor not found"), { status: 404 });
   if (doctor.clinicId !== input.clinicId) throw Object.assign(new Error("Clinic mismatch"), { status: 400 });
 
-  const appointmentDate = Temporal.Instant.from(input.appointmentDate);
-  const apptMs = (appointmentDate as any).epochMilliseconds;
-  const shift = input.shift ?? "MORNING";
+  let appointmentDate: Date;
+  try {
+    appointmentDate = new Date(input.appointmentDate);
+    if (Number.isNaN(appointmentDate.getTime())) throw new Error("invalid date");
+  } catch {
+    throw Object.assign(new Error("Invalid appointment date"), { status: 400 });
+  }
 
-  // 1. Get ALL active appointments for this doctor on this day
-  const all = await db.orm.public.Appointment.where({ doctorId: input.doctorId }).all();
-  const sameDay = all.filter((a) => {
-    const aMs = (a.appointmentDate as any).epochMilliseconds;
-    const aDate = new Date(aMs);
-    const tDate = new Date(apptMs);
-    return (
-      aDate.toDateString() === tDate.toDateString() &&
-      a.status !== "CANCELLED" &&
-      a.status !== "NO_SHOW"
-    );
-  });
-
-  // 2. Count how many active appointments happen BEFORE this new time slot
-  const earlierAppointments = sameDay.filter((a) => {
-    const aMs = (a.appointmentDate as any).epochMilliseconds;
-    return aMs < apptMs;
-  });
-
-  // 3. Count how many people booked the EXACT SAME time slot
-  const sameTimeAppointments = sameDay.filter((a) => {
-    const aMs = (a.appointmentDate as any).epochMilliseconds;
-    return aMs === apptMs;
-  });
-
-  // 4. Generate the token number based on chronological order
-  const tokenNumber = earlierAppointments.length + sameTimeAppointments.length + 1;
-
-  const appointment = await db.orm.public.Appointment.create({
+  const created = await createTokenizedAppointment({
     patientId,
     doctorId: input.doctorId,
     clinicId: input.clinicId,
     appointmentDate,
-    tokenNumber,
-    status: "BOOKED",
-    shift,
-  } as any);
+    shift: input.shift ?? "MORNING",
+    isWalkIn: false,
+  });
 
+  const appointment = await db.orm.public.Appointment.where({ id: created.id }).first();
+  if (!appointment) throw new Error("Appointment was created but could not be reloaded");
   return appointment;
+}
+
+export async function cancelAppointment(patientId: number, appointmentId: number) {
+  return cancelTokenizedAppointment(patientId, appointmentId);
+}
+
+export async function getSlotAvailability(doctorId: number, dateKey: string, shift: "MORNING" | "NIGHT") {
+  const doctor = await db.orm.public.Doctor.where({ id: doctorId }).first();
+  if (!doctor) throw Object.assign(new Error("Doctor not found"), { status: 404 });
+  const counts = await getAppointmentSlotCounts(doctorId, dateKey, shift);
+  return { counts, capacityPerSlot: 2 };
 }
 
 export async function listMyAppointments(patientId: number, page = 1, limit = 10) {
@@ -106,49 +90,31 @@ export async function listMyAppointmentsWithLive(
   const doctors = await db.orm.public.Doctor.all();
   const doctorMap = new Map(doctors.map((d) => [d.id, d]));
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const todayMs = today.getTime();
-
+  const todayKey = dhakaDateKey(new Date());
   const allToday = await db.orm.public.Appointment.all();
-  const todayAppointments = allToday.filter((a) => {
-    const ms = (a.appointmentDate as any).epochMilliseconds;
-    const d = new Date(ms);
-    d.setHours(0, 0, 0, 0);
-    return d.getTime() === todayMs;
-  });
-
-// Compute today's per-shift delay from DelayReports
-  const delayReports = await db.orm.public.DelayReport.all();
-  const delayByShift: Record<string, number> = { MORNING: 0, NIGHT: 0 };
-  for (const r of delayReports) {
-    const appt = todayAppointments.find((x) => x.id === (r as any).appointmentId);
-    if (!appt) continue;
-    const sh = (appt as any).shift ?? "MORNING";
-    delayByShift[sh] += r.delayMinutes;
-  }
+  const todayAppointments = allToday.filter((a) =>
+    dhakaDateKey(new Date((a.appointmentDate as any).epochMilliseconds)) === todayKey
+  );
+  const queueSnapshots = await Promise.all(
+    [...new Set(todayAppointments.map((appointment) => appointment.doctorId))].flatMap((doctorId) => [
+      getQueue(doctorId, todayKey, "MORNING"),
+      getQueue(doctorId, todayKey, "NIGHT"),
+    ]),
+  );
+  const liveByAppointmentId = new Map(
+    queueSnapshots.flatMap((snapshot: any) => snapshot.tokens.map((token: any) => [token.appointmentId, token] as const)),
+  );
 
   const enriched = paged.map((a) => {
     const doctor = doctorMap.get(a.doctorId);
     const clinic = clinicMap.get(a.clinicId);
     const patient = userMap.get(a.patientId);
 
-    let live: any = null;
-    if (doctor && a.status !== "CANCELLED") {
-      const ms = (a.appointmentDate as any).epochMilliseconds;
-      const d = new Date(ms);
-      d.setHours(0, 0, 0, 0);
-      if (d.getTime() === todayMs) {
-       live = computeLiveStatus(
-	  a.id,
-	  a.doctorId,
-	  (a as any).shift === "NIGHT"
-	    ? ((doctor as any).nightStartMinute ?? 1140) + delayByShift.NIGHT
-	    : (doctor.visitStartMinute ?? 540) + delayByShift.MORNING,
-	  todayAppointments
-	);
-      }
-    }
+    const isToday = dhakaDateKey(new Date((a.appointmentDate as any).epochMilliseconds)) === todayKey;
+    const appointmentTimeReached = new Date((a.appointmentDate as any).epochMilliseconds).getTime() <= Date.now();
+    const live: any = doctor && isToday && appointmentTimeReached && a.status !== "CANCELLED"
+      ? liveByAppointmentId.get(a.id) ?? null
+      : null;
 
     return {
       id: a.id,
@@ -157,11 +123,13 @@ export async function listMyAppointmentsWithLive(
       appointmentDate: a.appointmentDate,
       status: a.status,
       liveStatus: live?.liveStatus ?? a.status,
+      statusLabel: live?.statusLabel ?? a.status,
+      estimatedWaitMinutes: live?.estimatedWaitMinutes ?? null,
       delaySeconds: live?.delaySeconds ?? null,
       position: live?.position ?? null,
       totalForDay: live?.totalForDay ?? null,
-      myTurnMs: live?.myTurnMs ?? null,
-      doctorStartsAtMs: live?.doctorStartsAtMs ?? null,
+      myTurnMs: null,
+      doctorStartsAtMs: null,
       doctor: doctor
         ? {
             id: doctor.id,

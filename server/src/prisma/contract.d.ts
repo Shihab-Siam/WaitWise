@@ -257,6 +257,7 @@ export type FieldOutputTypes = {
       readonly doctorId: CodecTypes['pg/int4@1']['output'];
       readonly clinicId: CodecTypes['pg/int4@1']['output'];
       readonly appointmentDate: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly cancelledAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
       readonly tokenNumber: CodecTypes['pg/int4@1']['output'];
       readonly status:
         'BOOKED' | 'CHECKED_IN' | 'WAITING' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
@@ -478,6 +479,7 @@ export type FieldInputTypes = {
       readonly doctorId: CodecTypes['pg/int4@1']['input'];
       readonly clinicId: CodecTypes['pg/int4@1']['input'];
       readonly appointmentDate: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly cancelledAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
       readonly tokenNumber: CodecTypes['pg/int4@1']['input'];
       readonly status:
         'BOOKED' | 'CHECKED_IN' | 'WAITING' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
@@ -1263,6 +1265,11 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/timestamptz-temporal@1';
                   readonly nullable: false;
                 };
+                readonly cancelledAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: true;
+                };
                 readonly tokenNumber: {
                   readonly nativeType: 'int4';
                   readonly codecId: 'pg/int4@1';
@@ -1308,9 +1315,7 @@ type ContractBase = Omit<
                 };
               };
               primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [
-                { readonly columns: readonly ['doctorId', 'appointmentDate', 'tokenNumber'] },
-              ];
+              uniques: readonly [];
               indexes: readonly [
                 {
                   readonly name: 'appointment_patientId_idx_e5f07e88';
@@ -3187,6 +3192,13 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/timestamptz-temporal@1';
                 };
               };
+              readonly cancelledAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
               readonly tokenNumber: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -3303,6 +3315,7 @@ type ContractBase = Omit<
                 readonly doctorId: { readonly column: 'doctorId' };
                 readonly clinicId: { readonly column: 'clinicId' };
                 readonly appointmentDate: { readonly column: 'appointmentDate' };
+                readonly cancelledAt: { readonly column: 'cancelledAt' };
                 readonly tokenNumber: { readonly column: 'tokenNumber' };
                 readonly status: { readonly column: 'status' };
                 readonly isWalkIn: { readonly column: 'isWalkIn' };

@@ -1,15 +1,15 @@
 import { db } from "../prisma/db.ts";
 import type { Request, Response, NextFunction } from "express";
 import { z } from "zod";
-import * as staffService from "../services/staff.service.ts";
-import * as queueService from "../services/queue.service.ts";
-import * as staffQueueV2 from "../services/staff-queue-v2.service.ts";
+import * as queueEngine from "../services/queue-engine.service.ts";
 import * as notificationService from "../services/notification.service.ts";
 import PDFDocument from "pdfkit";
+import { createTokenizedAppointment, reissueTokenizedAppointment, dhakaDateKey } from "../services/appointment-token.service.ts";
 
 const querySchema = z.object({
   doctorId: z.coerce.number().int().positive(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  shift: z.enum(["MORNING", "NIGHT"]).optional(),
 });
 
 const actionBodySchema = z.object({
@@ -21,23 +21,24 @@ const walkInSchema = z.object({
   doctorId: z.number().int().positive(),
   patientName: z.string().min(2),
   patientPhone: z.string().optional(),
+  shift: z.enum(["MORNING", "NIGHT"]).default("MORNING"),
 });
 
 const delaySchema = z.object({
   appointmentId: z.number().int().positive(),
-  delayMinutes: z.number().int().positive(),
+  delayMinutes: z.union([z.literal(15), z.literal(30), z.literal(60)]),
   reason: z.string().optional(),
 });
 
 const callSpecificSchema = z.object({
   doctorId: z.number().int().positive(),
   tokenNumber: z.number().int().positive(),
+  shift: z.enum(["MORNING", "NIGHT"]).default("MORNING"),
 });
 
-const pausedDoctors = new Set<number>();
 
 function todayKey() {
-  return new Date().toISOString().slice(0, 10);
+  return dhakaDateKey(new Date());
 }
 
 /** Return the doctorId(s) the current staff user is assigned to. */
@@ -77,11 +78,14 @@ export async function getQueue(req: Request, res: Response, next: NextFunction) 
     const parsed = querySchema.parse(req.query);
     await assertCanManage((req as any).user.sub, parsed.doctorId);
     const dateKey = parsed.date ?? todayKey();
-    const data = await staffService.getStaffQueue(parsed.doctorId, dateKey);
-    res.json(data);
-  } catch (err) {
-    next(err);
-  }
+    const shift = parsed.shift ?? "MORNING";
+    const [data, doctor] = await Promise.all([
+      queueEngine.getQueue(parsed.doctorId, dateKey, shift),
+      db.orm.public.Doctor.where({ id: parsed.doctorId }).first(),
+    ]);
+    const clinic = doctor ? await db.orm.public.Clinic.where({ id: doctor.clinicId }).first() : null;
+    res.json({ ...data, doctorName: doctor?.name ?? "", clinicName: clinic?.name ?? "" });
+  } catch (err) { next(err); }
 }
 
 export async function callNext(req: Request, res: Response, next: NextFunction) {
@@ -89,161 +93,54 @@ export async function callNext(req: Request, res: Response, next: NextFunction) 
     const parsed = querySchema.parse(req.query);
     await assertCanManage((req as any).user.sub, parsed.doctorId);
     const dateKey = parsed.date ?? todayKey();
-
-    const todayLocal = new Date();
-    todayLocal.setHours(0, 0, 0, 0);
-    const todayMs = todayLocal.getTime();
-
-    const all = await db.orm.public.Appointment
-      .where({ doctorId: parsed.doctorId })
-      .all();
-
-    const todays = all
-      .filter((a) => {
-        const ms = (a.appointmentDate as any).epochMilliseconds;
-        const d = new Date(ms);
-        d.setHours(0, 0, 0, 0);
-        return d.getTime() === todayMs && a.status !== "CANCELLED";
-      })
-      .sort((a, b) => a.tokenNumber - b.tokenNumber);
-
-    // Complete whoever is IN_PROGRESS
-    const current = todays.find((a) => a.status === "IN_PROGRESS");
-    if (current) {
-      await db.orm.public.Appointment
-        .where({ id: current.id })
-        .update({ status: "COMPLETED" });
-    }
-
-    // Promote the next BOOKED / CHECKED_IN / WAITING
-    const nextUp = todays.find(
-      (a) =>
-        a.id !== current?.id &&
-        ["BOOKED", "CHECKED_IN", "WAITING"].includes(a.status)
-    );
-
-    if (nextUp) {
-      await db.orm.public.Appointment
-        .where({ id: nextUp.id })
-        .update({ status: "IN_PROGRESS" });
-
-      await notificationService.notifyUser({
-        userId: nextUp.patientId,
-        appointmentId: nextUp.id,
-        title: "It's your turn",
-        body: `Token #${nextUp.tokenNumber} — please come to the doctor's room within 5 minutes.`,
-        type: "YOUR_TURN",
-      });
-    }
-
-    const full = await staffService.getStaffQueue(parsed.doctorId, dateKey);
-    res.json(full);
-  } catch (err) {
-    next(err);
-  }
+    const shift = parsed.shift ?? "MORNING";
+    const data = await queueEngine.callNext(parsed.doctorId, dateKey, shift);
+    res.json(data);
+  } catch (err) { next(err); }
 }
-
 export async function completeOnly(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = querySchema.parse(req.query);
     await assertCanManage((req as any).user.sub, parsed.doctorId);
     const body = actionBodySchema.parse(req.body ?? {});
     const dateKey = parsed.date ?? todayKey();
-
-    const result = await staffService.completeOnly(
-      parsed.doctorId,
-      dateKey,
-      body.appointmentId
-    );
-
-    // Find next waiting, excluding the one just completed
-    const todayLocal = new Date();
-    todayLocal.setHours(0, 0, 0, 0);
-    const todayMs = todayLocal.getTime();
-
-    const all = await db.orm.public.Appointment
-      .where({ doctorId: parsed.doctorId })
-      .all();
-
-    const waiting = all
-      .filter((a) => {
-        const ms = (a.appointmentDate as any).epochMilliseconds;
-        const d = new Date(ms);
-        d.setHours(0, 0, 0, 0);
-        return d.getTime() === todayMs;
-      })
-      .filter((a) => a.id !== body.appointmentId)
-      .filter((a) => ["BOOKED", "CHECKED_IN", "WAITING"].includes(a.status))
-      .sort((a, b) => a.tokenNumber - b.tokenNumber);
-
-    if (waiting[0]) {
-      await notificationService.notifyUser({
-        userId: waiting[0].patientId,
-        appointmentId: waiting[0].id,
-        title: "You're next",
-        body: `Token #${waiting[0].tokenNumber} — please be ready, the doctor will call you in about 5 minutes.`,
-        type: "YOUR_TURN",
-      });
+    let shift = parsed.shift;
+    if (!shift && body.appointmentId) {
+      const appointment = await db.orm.public.Appointment.where({ id: body.appointmentId }).first();
+      if (!appointment || appointment.doctorId !== parsed.doctorId) {
+        res.status(404).json({ error: "Appointment not found" }); return;
+      }
+      shift = ((appointment as any).shift ?? "MORNING") as "MORNING" | "NIGHT";
     }
-
-    res.json(result);
-  } catch (err) {
-    next(err);
-  }
+    const data = await queueEngine.completeAndAdvance(parsed.doctorId, dateKey, shift ?? "MORNING", body.appointmentId);
+    res.json(data);
+  } catch (err) { next(err); }
 }
-
 export async function start(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = querySchema.parse(req.query);
     await assertCanManage((req as any).user.sub, parsed.doctorId);
-    const dateKey = parsed.date ?? todayKey();
-    const result = await staffService.startService(parsed.doctorId, dateKey);
+    const body = actionBodySchema.parse(req.body ?? {});
+    const result = await queueEngine.startConsultation(parsed.doctorId, parsed.date ?? todayKey(), parsed.shift ?? "MORNING", body.appointmentId);
     res.json(result);
-  } catch (err) {
-    next(err);
-  }
+  } catch (err) { next(err); }
 }
 
 export async function getQueueV2(req: Request, res: Response, next: NextFunction) {
   try {
-    const doctorId = Number(req.query.doctorId);
-    if (!doctorId) {
-      res.status(400).json({ error: "doctorId required" });
-      return;
-    }
-    await assertCanManage((req as any).user.sub, doctorId);
-    const data = await staffQueueV2.getStaffQueueV2(doctorId);
-    res.json(data);
-  } catch (err) {
-    next(err);
-  }
+    const parsed = querySchema.parse(req.query);
+    await assertCanManage((req as any).user.sub, parsed.doctorId);
+    const data = await queueEngine.getQueue(parsed.doctorId, parsed.date ?? todayKey(), parsed.shift ?? "MORNING");
+    const doctor = await db.orm.public.Doctor.where({ id: parsed.doctorId }).first();
+    const clinic = doctor ? await db.orm.public.Clinic.where({ id: doctor.clinicId }).first() : null;
+    res.json({ ...data, doctorName: doctor?.name ?? "", clinicName: clinic?.name ?? "", specialization: doctor?.specialization ?? null, roomNumber: doctor?.roomNumber ?? null });
+  } catch (err) { next(err); }
 }
-
 export async function addWalkIn(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = walkInSchema.parse(req.body);
     await assertCanManage((req as any).user.sub, parsed.doctorId);
-
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const todayMs = today.getTime();
-
-    const all = await db.orm.public.Appointment
-      .where({ doctorId: parsed.doctorId })
-      .all();
-
-    const todays = all.filter((a) => {
-      const ms = (a.appointmentDate as any).epochMilliseconds;
-      const d = new Date(ms);
-      d.setHours(0, 0, 0, 0);
-      return d.getTime() === todayMs;
-    });
-
-    const nextToken = todays.length + 1;
-
-    const doctor = await db.orm.public.Doctor
-      .where({ id: parsed.doctorId })
-      .first();
+    const doctor = await db.orm.public.Doctor.where({ id: parsed.doctorId }).first();
     if (!doctor) {
       res.status(404).json({ error: "Doctor not found" });
       return;
@@ -259,29 +156,18 @@ export async function addWalkIn(req: Request, res: Response, next: NextFunction)
       role: "PATIENT",
     });
 
-    const apptMs = Date.now() + 5 * 60 * 1000;
-    const currentMinute = new Date().getHours() * 60 + new Date().getMinutes();
-    
-    // Determine shift based on time of day (before 3PM = MORNING, after = NIGHT)
-    const shift = currentMinute < 15 * 60 ? "MORNING" : "NIGHT"; 
-    
-    const appointment = await db.orm.public.Appointment.create({
+    const appointmentDate = new Date(Date.now() + 5 * 60 * 1000);
+    const created = await createTokenizedAppointment({
       patientId: patient.id,
       doctorId: parsed.doctorId,
       clinicId: doctor.clinicId,
-      appointmentDate: Temporal.Instant.fromEpochMilliseconds(apptMs),
-      tokenNumber: nextToken,
-      shift: shift, 
-      status: "BOOKED",
+      appointmentDate,
+      shift: parsed.shift,
       isWalkIn: true,
-    } as any);
+    });
 
     res.status(201).json({
-      appointment: {
-        id: appointment.id,
-        tokenNumber: appointment.tokenNumber,
-        patientName: parsed.patientName,
-      },
+      appointment: { id: created.id, tokenNumber: created.tokenNumber, shift: parsed.shift, patientName: parsed.patientName },
     });
   } catch (err) {
     next(err);
@@ -298,7 +184,7 @@ export async function broadcast(req: Request, res: Response, next: NextFunction)
 
     await assertCanManage((req as any).user.sub, parsed.doctorId);
 
-    const dateKey = new Date().toISOString().slice(0, 10);
+    const dateKey = todayKey();
     await notificationService.notifyDoctorQueue(parsed.doctorId, dateKey, {
       title: parsed.title,
       body: parsed.body,
@@ -322,67 +208,32 @@ export async function reissueToken(req: Request, res: Response, next: NextFuncti
       doctorId: z.number().int().positive(),
       appointmentId: z.number().int().positive(),
     }).parse(req.body);
-
     await assertCanManage((req as any).user.sub, parsed.doctorId);
 
-    const old = await db.orm.public.Appointment.where({ id: parsed.appointmentId }).first();
-    if (!old || old.doctorId !== parsed.doctorId) {
-      res.status(404).json({ error: "Appointment not found" });
-      return;
+    const result = await reissueTokenizedAppointment(parsed.appointmentId, parsed.doctorId);
+    const fresh = await db.orm.public.Appointment.where({ id: result.newAppointmentId }).first();
+    if (fresh) {
+      await notificationService.notifyUser({
+        userId: fresh.patientId,
+        appointmentId: fresh.id,
+        title: "Your new token",
+        body: `Your ${((fresh as any).shift ?? "MORNING")} token is #${result.newTokenNumber}.`,
+        type: "TOKEN_REISSUED",
+      });
     }
-
-    const allForDoctor = await db.orm.public.Appointment.where({ doctorId: parsed.doctorId }).all();
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
-    const todayMs = todayStart.getTime();
-
-    const sameDay = allForDoctor.filter((a) => {
-      const ms = (a.appointmentDate as any).epochMilliseconds;
-      const d = new Date(ms);
-      d.setHours(0, 0, 0, 0);
-      return d.getTime() === todayMs;
-    });
-
-    const maxToken = sameDay.reduce((m, a) => Math.max(m, a.tokenNumber), 0);
-    const newToken = maxToken + 1;
-    const apptMs = Date.now() + 30 * 60 * 1000 + Math.floor(Math.random() * 60000);
-
-    await db.orm.public.Appointment
-      .where({ id: old.id })
-      .update({ status: "CANCELLED" });
-
-    const fresh = await db.orm.public.Appointment.create({
-      patientId: old.patientId,
-      doctorId: old.doctorId,
-      clinicId: old.clinicId,
-      appointmentDate: Temporal.Instant.fromEpochMilliseconds(apptMs),
-      tokenNumber: newToken,
-      status: "BOOKED",
-      shift: (old as any).shift ?? "MORNING",
-      isWalkIn: false,
-    } as any);
-
-    await notificationService.notifyUser({
-      userId: fresh.patientId,
-      appointmentId: fresh.id,
-      title: "Your new token",
-      body: `Welcome back. Your new token is #${newToken}. You are now at the end of the queue.`,
-      type: "TOKEN_REISSUED",
-    });
-
-    const dateKey = new Date().toISOString().slice(0, 10);
-    await notificationService.notifyDoctorQueue(parsed.doctorId, dateKey, {
+    const freshDateKey = fresh
+      ? dhakaDateKey(new Date((fresh.appointmentDate as any).epochMilliseconds))
+      : todayKey();
+    await notificationService.notifyDoctorQueue(parsed.doctorId, freshDateKey, {
       title: "Queue updated",
-      body: "A late patient was re-issued a new token. Your ETA may have changed.",
+      body: "A token was re-issued. Please check the updated queue.",
       type: "QUEUE_UPDATED",
     });
-
     try {
       const { broadcastQueueUpdate } = await import("../socket/index.ts");
-      broadcastQueueUpdate(parsed.doctorId, dateKey, { doctorId: parsed.doctorId });
-    } catch {}
-
-    res.json({ newAppointmentId: fresh.id, newTokenNumber: newToken });
+      broadcastQueueUpdate(parsed.doctorId, freshDateKey, { doctorId: parsed.doctorId });
+    } catch { /* socket may not be initialized in tests */ }
+    res.json(result);
   } catch (err) {
     next(err);
   }
@@ -390,156 +241,52 @@ export async function reissueToken(req: Request, res: Response, next: NextFuncti
 
 export async function pauseDoctor(req: Request, res: Response, next: NextFunction) {
   try {
-    const doctorId = Number(req.body.doctorId);
-    if (!doctorId) {
-      res.status(400).json({ error: "doctorId required" });
-      return;
-    }
-    await assertCanManage((req as any).user.sub, doctorId);
-    pausedDoctors.add(doctorId);
-    await notificationService.notifyDoctorQueue(doctorId, todayKey(), {
-      title: "Clinic Paused",
-      body: "The doctor has temporarily stepped away. Queue times may be delayed.",
-      type: "QUEUE_UPDATED",
-    });
-
-    res.json({ paused: true, doctorId });
-  } catch (err) {
-    next(err);
-  }
+    const parsed = z.object({ doctorId: z.number().int().positive(), shift: z.enum(["MORNING", "NIGHT"]).default("MORNING") }).parse(req.body);
+    await assertCanManage((req as any).user.sub, parsed.doctorId);
+    const data = await queueEngine.setPaused(parsed.doctorId, todayKey(), parsed.shift, true);
+    res.json({ ...data, paused: true });
+  } catch (err) { next(err); }
 }
-
 export async function resumeDoctor(req: Request, res: Response, next: NextFunction) {
   try {
-    const doctorId = Number(req.body.doctorId);
-    if (!doctorId) {
-      res.status(400).json({ error: "doctorId required" });
-      return;
-    }
-    await assertCanManage((req as any).user.sub, doctorId);
-    pausedDoctors.delete(doctorId);
-    await notificationService.notifyDoctorQueue(doctorId, todayKey(), {
-      title: "Clinic Resumed",
-      body: "The doctor has returned. The queue is moving again.",
-      type: "QUEUE_UPDATED",
-    });
-
-    res.json({ paused: false, doctorId });
-  } catch (err) {
-    next(err);
-  }
+    const parsed = z.object({ doctorId: z.number().int().positive(), shift: z.enum(["MORNING", "NIGHT"]).default("MORNING") }).parse(req.body);
+    await assertCanManage((req as any).user.sub, parsed.doctorId);
+    const data = await queueEngine.setPaused(parsed.doctorId, todayKey(), parsed.shift, false);
+    res.json({ ...data, paused: false });
+  } catch (err) { next(err); }
 }
-
 export async function getPauseStatus(req: Request, res: Response, next: NextFunction) {
-  const doctorId = Number(req.query.doctorId);
-  res.json({ doctorId, paused: pausedDoctors.has(doctorId) });
+  try {
+    const parsed = querySchema.parse(req.query);
+    await assertCanManage((req as any).user.sub, parsed.doctorId);
+    const data = await queueEngine.getPauseStatus(parsed.doctorId, parsed.date ?? todayKey(), parsed.shift ?? "MORNING");
+    res.json(data);
+  } catch (err) { next(err); }
 }
-
 export async function reportDelay(req: Request, res: Response, next: NextFunction) {
   try {
     const user = (req as any).user;
     const parsed = delaySchema.parse(req.body);
-
-    const appt = await db.orm.public.Appointment
-      .where({ id: parsed.appointmentId })
-      .first();
-    if (!appt) {
-      res.status(404).json({ error: "Appointment not found" });
-      return;
+    const appointment = await db.orm.public.Appointment.where({ id: parsed.appointmentId }).first();
+    if (!appointment) { res.status(404).json({ error: "Appointment not found" }); return; }
+    await assertCanManage(user.sub, appointment.doctorId);
+    if (["CANCELLED", "COMPLETED", "NO_SHOW"].includes(appointment.status)) {
+      res.status(400).json({ error: "Delay can only be reported for an active appointment." }); return;
     }
-
-    // Save the report
-    await db.orm.public.DelayReport.create({
-      appointmentId: parsed.appointmentId,
-      reportedById: user.sub,
-      delayMinutes: parsed.delayMinutes,
-      reason: parsed.reason ?? null,
-      status: "VERIFIED",
-    });
-
-    // Push the doctor's window forward so every remaining ETA shifts
-    const doctor = await db.orm.public.Doctor
-      .where({ id: appt.doctorId })
-      .first();
-    if (doctor) {
-      const shift = ((appt as any).shift ?? "MORNING") as "MORNING" | "NIGHT";
-      if (shift === "NIGHT") {
-        await db.orm.public.Doctor
-          .where({ id: doctor.id })
-          .update({
-            nightStartMinute: ((doctor as any).nightStartMinute ?? 1140) + parsed.delayMinutes,
-          } as any);
-      } else {
-        await db.orm.public.Doctor
-          .where({ id: doctor.id })
-          .update({
-            visitStartMinute: (doctor.visitStartMinute ?? 540) + parsed.delayMinutes,
-          } as any);
-      }
-    }
-
-    await notificationService.notifyDoctorQueue(appt.doctorId, todayKey(), {
-      title: "Doctor Delayed",
-      body: `The doctor is running ${parsed.delayMinutes} minutes late. Please check your updated ETA.`,
-      type: "QUEUE_UPDATED",
-    });
-
-    res.status(201).json({ ok: true, delayMinutes: parsed.delayMinutes });
-  } catch (err) {
-    next(err);
-  }
+    const shift = ((appointment as any).shift ?? "MORNING") as "MORNING" | "NIGHT";
+    const dateKey = dhakaDateKey(new Date((appointment.appointmentDate as any).epochMilliseconds));
+    if (dateKey !== todayKey()) { res.status(400).json({ error: "Delay can only be reported for today's queue." }); return; }
+    const data = await queueEngine.reportDelay(appointment.doctorId, dateKey, shift, user.sub, parsed.delayMinutes as 15 | 30 | 60, parsed.reason);
+    res.json({ ok: true, delayMinutes: parsed.delayMinutes, queue: data });
+  } catch (err) { next(err); }
 }
-
 export async function callSpecific(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = callSpecificSchema.parse(req.body);
     await assertCanManage((req as any).user.sub, parsed.doctorId);
-
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const todayMs = today.getTime();
-
-    const all = await db.orm.public.Appointment
-      .where({ doctorId: parsed.doctorId })
-      .all();
-
-    const allToday = all.filter((a) => {
-      const ms = (a.appointmentDate as any).epochMilliseconds;
-      const d = new Date(ms);
-      d.setHours(0, 0, 0, 0);
-      return d.getTime() === todayMs;
-    });
-
-    const target = allToday.find((a) => a.tokenNumber === parsed.tokenNumber);
-    if (!target) {
-      res.status(404).json({ error: "Token not found for today" });
-      return;
-    }
-
-    const current = allToday.find((a) => a.status === "IN_PROGRESS");
-    if (current) {
-      await db.orm.public.Appointment
-        .where({ id: current.id })
-        .update({ status: "COMPLETED" });
-    }
-
-    await db.orm.public.Appointment
-      .where({ id: target.id })
-      .update({ status: "IN_PROGRESS" });
-
-    // Notify the specific patient that they are being called
-    await notificationService.notifyUser({
-      userId: target.patientId,
-      appointmentId: target.id,
-      title: "It's your turn",
-      body: `Token #${target.tokenNumber} — please come to the doctor's room within 5 minutes.`,
-      type: "YOUR_TURN",
-    });
-
-    res.json({ called: parsed.tokenNumber });
-  } catch (err) {
-    next(err);
-  }
+    const data = await queueEngine.callSpecific(parsed.doctorId, todayKey(), parsed.shift, parsed.tokenNumber);
+    res.json(data);
+  } catch (err) { next(err); }
 }
 
 export async function skip(req: Request, res: Response, next: NextFunction) {
@@ -547,36 +294,16 @@ export async function skip(req: Request, res: Response, next: NextFunction) {
     const parsed = querySchema.parse(req.query);
     await assertCanManage((req as any).user.sub, parsed.doctorId);
     const body = actionBodySchema.parse(req.body ?? {});
+    if (!body.appointmentId) { res.status(400).json({ error: "appointmentId required" }); return; }
+    const appointment = await db.orm.public.Appointment.where({ id: body.appointmentId }).first();
+    if (!appointment || appointment.doctorId !== parsed.doctorId) { res.status(404).json({ error: "Appointment not found" }); return; }
+    const shift = (parsed.shift ?? (appointment as any).shift ?? "MORNING") as "MORNING" | "NIGHT";
     const dateKey = parsed.date ?? todayKey();
-
-    const result = await staffService.skipCurrent(
-      parsed.doctorId,
-      dateKey,
-      body.appointmentId
-    );
-
-    // Notify the skipped patient
-    if (body.appointmentId) {
-      const appt = await db.orm.public.Appointment
-        .where({ id: body.appointmentId })
-        .first();
-      if (appt) {
-        await notificationService.notifyUser({
-          userId: appt.patientId,
-          appointmentId: appt.id,
-          title: "You were marked no-show",
-          body: `Token #${appt.tokenNumber} was skipped. When you arrive, staff will re-issue your token so you can rejoin the queue.`,
-          type: "TOKEN_REISSUED",
-        });
-      }
-    }
-
+    const result = await queueEngine.skipAppointment(parsed.doctorId, dateKey, shift, body.appointmentId);
+    await notificationService.notifyUser({ userId: appointment.patientId, appointmentId: appointment.id, title: "You were marked no-show", body: `Token #${appointment.tokenNumber} was skipped. Please ask staff to reissue your token when you arrive.`, type: "TOKEN_REISSUED" });
     res.json(result);
-  } catch (err) {
-    next(err);
-  }
+  } catch (err) { next(err); }
 }
-
 export async function downloadReport(req: Request, res: Response, next: NextFunction) {
   try {
     const doctorId = Number(req.query.doctorId);
@@ -591,11 +318,10 @@ export async function downloadReport(req: Request, res: Response, next: NextFunc
     }
 
     const all = await db.orm.public.Appointment.where({ doctorId }).all();
-    const todays = all.filter((a) => {
-      const d = new Date((a.appointmentDate as any).epochMilliseconds);
-      const today = new Date();
-      return d.toDateString() === today.toDateString();
-    });
+    const reportDateKey = todayKey();
+    const todays = all.filter((a) =>
+      dhakaDateKey(new Date((a.appointmentDate as any).epochMilliseconds)) === reportDateKey
+    );
 
     const completed = todays.filter(a => a.status === "COMPLETED").length;
     const noShow = todays.filter(a => a.status === "NO_SHOW").length;
@@ -612,7 +338,7 @@ export async function downloadReport(req: Request, res: Response, next: NextFunc
     doc.fontSize(20).text("WaitWise Daily Report", { align: "center" });
     doc.moveDown();
     doc.fontSize(12).text(`Doctor: ${doctor.name}`);
-    doc.text(`Date: ${new Date().toDateString()}`);
+    doc.text(`Date: ${reportDateKey} (Asia/Dhaka)`);
     doc.moveDown();
     doc.text(`Total Appointments: ${todays.length}`);
     doc.text(`Completed: ${completed}`);
@@ -623,7 +349,7 @@ export async function downloadReport(req: Request, res: Response, next: NextFunc
     doc.moveDown();
     
     todays.forEach(a => {
-      doc.fontSize(10).text(`Token #${a.tokenNumber} - Status: ${a.status}`);
+      doc.fontSize(10).text(`${((a as any).shift ?? "MORNING")} · Token #${a.tokenNumber} - Status: ${a.status}`);
     });
 
     doc.end();

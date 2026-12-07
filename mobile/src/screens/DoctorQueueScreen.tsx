@@ -7,7 +7,7 @@ import { S, R } from "../theme";
 import { useTheme } from "../ThemeProvider";
 import { useLanguage } from "../LanguageProvider";
 
-type Token = { appointmentId: number; tokenNumber: number; liveStatus: string; isMe: boolean; shift: "MORNING" | "NIGHT"; delaySeconds?: number; position?: number; totalForDay?: number };
+type Token = { appointmentId: number; tokenNumber: number; liveStatus: string; statusLabel?: string; isMe: boolean; shift: "MORNING" | "NIGHT"; delaySeconds?: number; estimatedWaitMinutes?: number | null; position?: number; totalForDay?: number };
 type QueueData = { doctorId: number; doctorName: string; specialization: string | null; roomNumber: string | null; clinicName: string; date: string; tokens: Token[]; totalTokens: number };
 
 function formatDelay(sec?: number) {
@@ -18,7 +18,10 @@ function formatDelay(sec?: number) {
 }
 function statusMeta(s: string): { label: string; variant: "success" | "primary" | "warning" | "neutral" | "danger" } {
   switch (s) {
-    case "SERVING":    return { label: "Serving", variant: "primary" };
+    case "SERVING":    return { label: "Being served", variant: "primary" };
+    case "NOW":        return { label: "NOW", variant: "success" };
+    case "PAUSED":     return { label: "Paused", variant: "danger" };
+    case "DELAYED":    return { label: "Delayed", variant: "warning" };
     case "WAITING":    return { label: "Waiting", variant: "warning" };
     case "CHECKED_IN": return { label: "Checked in", variant: "warning" };
     case "BOOKED":     return { label: "Booked", variant: "neutral" };
@@ -51,7 +54,7 @@ export default function DoctorQueueScreen({ doctorId, onBack }: { doctorId: numb
     if (myToken && myShift && (t as any).shift !== myShift) return false;
     if (myToken && t.tokenNumber > myToken.tokenNumber) return false;
     if (DONE.includes(t.liveStatus)) return false;
-    if (!myToken) return ["SERVING", "WAITING", "CHECKED_IN", "BOOKED"].includes(t.liveStatus);
+    if (!myToken) return ["SERVING", "NOW", "WAITING", "CHECKED_IN", "BOOKED", "PAUSED", "DELAYED"].includes(t.liveStatus);
     return true;
   });
 
@@ -84,7 +87,7 @@ export default function DoctorQueueScreen({ doctorId, onBack }: { doctorId: numb
               flexDirection: "row", justifyContent: "space-between", alignItems: "center",
               marginBottom: S.sm,
               borderColor: t.isMe ? C.primary : C.border, borderWidth: t.isMe ? 1.5 : 1,
-              backgroundColor: t.isMe ? C.primaryBg : C.surface,
+              backgroundColor: t.isMe ? C.primaryTint : C.surface,
             }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: S.md }}>
                 <Text style={{ fontSize: 20, fontWeight: "700", color: t.isMe ? C.primary : C.ink, fontVariant: ["tabular-nums"] }}>

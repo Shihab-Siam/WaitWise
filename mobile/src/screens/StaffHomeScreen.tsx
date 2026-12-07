@@ -9,8 +9,8 @@ import { api } from "../api/client";
 import { S, R } from "../theme";
 import { useTheme } from "../ThemeProvider";
 
-type Token = { appointmentId: number; tokenNumber: number; patientName: string; appointmentTime: string; liveStatus: string; delaySeconds: number; position: number };
-type StaffQueue = { doctorId: number; doctorName: string; clinicName: string; tokens: Token[]; stats: { total: number; completed: number; serving: number | null; waiting: number; booked: number } };
+type Token = { appointmentId: number; tokenNumber: number; shift: "MORNING" | "NIGHT"; patientName: string; appointmentTime?: string; status?: string; liveStatus: string; statusLabel?: string; estimatedWaitMinutes?: number | null; delaySeconds: number; position: number | null };
+type StaffQueue = { doctorId: number; doctorName: string; clinicName: string; tokens: Token[]; control?: { paused: boolean; pauseAdjustmentMinutes: number; reportedDelayMinutes: number }; stats: { total: number; completed: number; serving: number | null; waiting: number; booked?: number } };
 type Assignment = { doctorId: number; clinicId: number; doctorName: string | null; clinicName: string | null };
 
 function statusMeta(s: string): { label: string; variant: "primary" | "success" | "warning" | "neutral" | "danger" } {
@@ -18,6 +18,9 @@ function statusMeta(s: string): { label: string; variant: "primary" | "success" 
     case "SERVING":    return { label: "Serving", variant: "primary" };
     case "COMPLETED":  return { label: "Completed", variant: "success" };
     case "NO_SHOW":    return { label: "No-show", variant: "danger" };
+    case "NOW": return { label: "NOW", variant: "success" };
+    case "PAUSED": return { label: "Paused", variant: "danger" };
+    case "DELAYED": return { label: "Delayed", variant: "warning" };
     case "WAITING":
     case "CHECKED_IN": return { label: s === "WAITING" ? "Waiting" : "Checked in", variant: "warning" };
     default:           return { label: s, variant: "neutral" };
@@ -29,6 +32,7 @@ export default function StaffHomeScreen({ onLogout, onOpenAnnouncements, onOpenC
   const [user, setUser] = useState<StoredUser | null>(null);
   const [doctorId, setDoctorId] = useState<number | null>(null);
   const [queue, setQueue] = useState<StaffQueue | null>(null);
+  const [activeShift, setActiveShift] = useState<"MORNING" | "NIGHT">("MORNING");
   const [loading, setLoading] = useState(true);
   const [paused, setPaused] = useState(false);
   const [walkInModal, setWalkInModal] = useState(false);
@@ -53,12 +57,12 @@ export default function StaffHomeScreen({ onLogout, onOpenAnnouncements, onOpenC
     if (!doctorId) return;
     try {
       const [{ data: q }, { data: p }] = await Promise.all([
-        api.get(`/api/staff/queue-v2?doctorId=${doctorId}`),
-        api.get(`/api/staff/pause-status?doctorId=${doctorId}`),
+        api.get(`/api/staff/queue-v2?doctorId=${doctorId}&shift=${activeShift}`),
+        api.get(`/api/staff/pause-status?doctorId=${doctorId}&shift=${activeShift}`),
       ]);
       setQueue(q); setPaused(p.paused);
     } catch {} finally { setLoading(false); }
-  }, [doctorId]);
+  }, [doctorId, activeShift]);
 
   useEffect(() => { if (doctorId) load(); }, [doctorId, load]);
   useEffect(() => { if (!doctorId) return; const t = setInterval(load, 5000); return () => clearInterval(t); }, [doctorId, load]);
@@ -68,22 +72,25 @@ export default function StaffHomeScreen({ onLogout, onOpenAnnouncements, onOpenC
     catch (e: any) { Alert.alert("Action failed", e?.response?.data?.error || e.message); }
   }
 
-  const callNext = () => doctorId && post(`/api/staff/queue/call-next?doctorId=${doctorId}`);
-  const completeOnly = (id: number) => doctorId && post(`/api/staff/queue/complete?doctorId=${doctorId}`, { appointmentId: id });
-  const skipToken = (id: number) => doctorId && post(`/api/staff/queue/skip?doctorId=${doctorId}`, { appointmentId: id });
+  const callNext = () => doctorId && post(`/api/staff/queue/call-next?doctorId=${doctorId}&shift=${activeShift}`);
+  const completeOnly = (id: number) => doctorId && post(`/api/staff/queue/complete?doctorId=${doctorId}&shift=${activeShift}`, { appointmentId: id });
+  const startConsultation = (id: number) => doctorId && post(`/api/staff/queue/start?doctorId=${doctorId}&shift=${activeShift}`, { appointmentId: id });
+  const skipToken = (id: number) => doctorId && post(`/api/staff/queue/skip?doctorId=${doctorId}&shift=${activeShift}`, { appointmentId: id });
   const reissueToken = (id: number) => post("/api/staff/reissue-token", { doctorId, appointmentId: id });
-  const callSpecific = (n: number) => doctorId && post("/api/staff/call-specific", { doctorId, tokenNumber: n });
+  const callSpecific = (n: number) => doctorId && post("/api/staff/call-specific", { doctorId, tokenNumber: n, shift: activeShift });
   
   async function submitWalkIn() { 
     if (!walkInName.trim() || !doctorId) return; 
-    await post("/api/staff/walk-in", { doctorId, patientName: walkInName.trim() }); 
+    await post("/api/staff/walk-in", { doctorId, patientName: walkInName.trim(), shift: activeShift });
     setWalkInModal(false); 
     setWalkInName(""); 
   }
   
   async function submitDelay() {
-    const mins = Number(delayMins); if (!mins || !doctorId || !queue?.tokens?.length) return;
-    const t = queue.tokens.find((x) => x.liveStatus === "SERVING") ?? queue.tokens.find((x) => ["WAITING", "BOOKED"].includes(x.liveStatus)) ?? queue.tokens[0];
+    const mins = Number(delayMins); if (![15, 30, 60].includes(mins) || !doctorId || !queue?.tokens?.length) return;
+    const selectedShiftTokens = queue.tokens.filter((x) => (x.shift ?? "MORNING") === activeShift);
+    const t = selectedShiftTokens.find((x) => ["SERVING", "NOW", "WAITING", "BOOKED", "CHECKED_IN"].includes(x.liveStatus));
+    if (!t) return;
     await post("/api/staff/report-delay", { appointmentId: t.appointmentId, delayMinutes: mins, reason: "Doctor running late" });
     setDelayModal(false);
   }
@@ -140,8 +147,9 @@ export default function StaffHomeScreen({ onLogout, onOpenAnnouncements, onOpenC
     </Screen>
   );
 
-  const serving = queue?.tokens.find((t) => t.liveStatus === "SERVING") ?? null;
-  const next = queue?.tokens.find((t) => ["WAITING", "CHECKED_IN", "BOOKED"].includes(t.liveStatus)) ?? null;
+  const shiftTokens = queue?.tokens.filter((t) => (t.shift ?? "MORNING") === activeShift) ?? [];
+  const serving = shiftTokens.find((t) => t.status === "IN_PROGRESS" || t.liveStatus === "SERVING") ?? null;
+  const next = shiftTokens.find((t) => t.status !== "IN_PROGRESS" && ["NOW", "WAITING", "CHECKED_IN", "BOOKED", "DELAYED", "PAUSED"].includes(t.liveStatus)) ?? null;
 
   return (
     <Screen>
@@ -179,7 +187,7 @@ export default function StaffHomeScreen({ onLogout, onOpenAnnouncements, onOpenC
 
         <View style={{ flexDirection: "row", gap: S.sm, marginBottom: S.sm }}>
           <Button title={paused ? "Resume" : "Pause"} icon={paused ? "play-outline" : "pause-outline"} variant="secondary"
-            onPress={() => post(paused ? "/api/staff/resume" : "/api/staff/pause", { doctorId })} style={{ flex: 1 }} />
+            onPress={() => post(paused ? "/api/staff/resume" : "/api/staff/pause", { doctorId, shift: activeShift })} style={{ flex: 1 }} />
           <Button title="Report late" icon="time-outline" variant="secondary" onPress={() => setDelayModal(true)} style={{ flex: 1 }} />
         </View>
 
@@ -190,12 +198,21 @@ export default function StaffHomeScreen({ onLogout, onOpenAnnouncements, onOpenC
         {/* SECURE PDF REPORT BUTTON */}
         <Button title={downloading ? "Generating PDF..." : "Download daily report"} icon="document-text-outline" variant="secondary" onPress={downloadReport} disabled={downloading} style={{ marginBottom: S.xl }} />
 
-        <Section title={`Today's queue · ${queue?.tokens.length ?? 0}`} />
-        {queue?.tokens.map((t) => {
+        <View style={{ flexDirection: "row", gap: S.sm, marginBottom: S.md }}>
+          <Pressable onPress={() => setActiveShift("MORNING")} style={{ flex: 1, paddingVertical: 11, borderRadius: R.md, alignItems: "center", backgroundColor: activeShift === "MORNING" ? C.primary : C.surface, borderWidth: 1, borderColor: activeShift === "MORNING" ? C.primary : C.border }}>
+            <Text style={{ color: activeShift === "MORNING" ? C.onPrimary : C.ink, fontWeight: "700" }}>MORNING</Text>
+          </Pressable>
+          <Pressable onPress={() => setActiveShift("NIGHT")} style={{ flex: 1, paddingVertical: 11, borderRadius: R.md, alignItems: "center", backgroundColor: activeShift === "NIGHT" ? C.primary : C.surface, borderWidth: 1, borderColor: activeShift === "NIGHT" ? C.primary : C.border }}>
+            <Text style={{ color: activeShift === "NIGHT" ? C.onPrimary : C.ink, fontWeight: "700" }}>NIGHT</Text>
+          </Pressable>
+        </View>
+
+        <Section title={`${activeShift} queue · ${shiftTokens.length}`} />
+        {shiftTokens.map((t) => {
           const st = statusMeta(t.liveStatus);
           const isDone = t.liveStatus === "COMPLETED";
           const isNoShow = t.liveStatus === "NO_SHOW";
-          const isServing = t.liveStatus === "SERVING";
+          const isServing = t.status === "IN_PROGRESS" || t.liveStatus === "SERVING";
           return (
             <Card key={t.appointmentId} style={{
               marginBottom: S.sm,
@@ -213,7 +230,11 @@ export default function StaffHomeScreen({ onLogout, onOpenAnnouncements, onOpenC
               </Pressable>
               {!isDone && !isNoShow && (
                 <View style={{ flexDirection: "row", gap: S.sm, marginTop: S.md }}>
-                  <Button title="Complete" onPress={() => completeOnly(t.appointmentId)} variant="secondary" style={{ flex: 1, height: 40 }} />
+                  {isServing ? (
+                    <Button title="Complete" onPress={() => completeOnly(t.appointmentId)} variant="secondary" style={{ flex: 1, height: 40 }} />
+                  ) : t.liveStatus === "NOW" ? (
+                    <Button title="Start consultation" onPress={() => startConsultation(t.appointmentId)} variant="primary" style={{ flex: 1, height: 40 }} />
+                  ) : null}
                   <Button title="Skip" onPress={() => skipToken(t.appointmentId)} variant="ghost" style={{ flex: 1, height: 40 }} />
                 </View>
               )}
@@ -244,7 +265,14 @@ export default function StaffHomeScreen({ onLogout, onOpenAnnouncements, onOpenC
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, justifyContent: "flex-end", backgroundColor: C.overlay }}>
           <View style={{ backgroundColor: C.surface, padding: S.xxl, paddingBottom: insets.bottom + S.xxl, borderTopLeftRadius: R.xl, borderTopRightRadius: R.xl }}>
             <Text style={[T.h2, { marginBottom: S.lg }]}>Report doctor late</Text>
-            <TextInput value={delayMins} onChangeText={setDelayMins} keyboardType="numeric" style={{ borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, borderRadius: R.md, paddingHorizontal: S.lg, paddingVertical: 14, fontSize: 15, color: C.ink, marginBottom: S.lg }} />
+            <Text style={[T.caption, { marginBottom: S.md }]}>Choose the additional delay to apply to this shift.</Text>
+            <View style={{ flexDirection: "row", gap: S.sm, marginBottom: S.lg }}>
+              {[15, 30, 60].map((value) => (
+                <Pressable key={value} onPress={() => setDelayMins(String(value))} style={{ flex: 1, paddingVertical: 13, borderRadius: R.md, alignItems: "center", borderWidth: 1, borderColor: delayMins === String(value) ? C.primary : C.border, backgroundColor: delayMins === String(value) ? C.primaryTint : C.surface }}>
+                  <Text style={{ color: C.ink, fontWeight: "700" }}>{value} min</Text>
+                </Pressable>
+              ))}
+            </View>
             <View style={{ flexDirection: "row", gap: S.sm }}>
               <Button title="Cancel" variant="secondary" onPress={() => setDelayModal(false)} style={{ flex: 1 }} />
               <Button title="Report" onPress={submitDelay} style={{ flex: 1 }} />

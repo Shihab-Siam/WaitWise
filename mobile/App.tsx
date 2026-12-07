@@ -10,6 +10,7 @@ import { LanguageProvider } from "./src/LanguageProvider";
 import NotificationListener from "./src/components/common/NotificationListener";
 import LoginScreen from "./src/screens/LoginScreen";
 import SignupScreen from "./src/screens/SignupScreen";
+import RegistrationVerifyScreen from "./src/screens/RegistrationVerifyScreen";
 import PatientHomeScreen from "./src/screens/PatientHomeScreen";
 import StaffHomeScreen from "./src/screens/StaffHomeScreen";
 import ClinicSearchScreen from "./src/screens/ClinicSearchScreen";
@@ -41,7 +42,13 @@ export default function App() {
     (async () => {
       const token = await getToken();
       const user = await getUser();
-      if (token && user) setRole(user.role);
+      if (token && user) {
+        if (user.role === "PATIENT" && user.emailVerified !== true) {
+          await clearToken();
+        } else {
+          setRole(user.role);
+        }
+      }
       setReady(true);
     })();
   }, []);
@@ -68,7 +75,8 @@ export default function App() {
                   <LoginScreen
                     onLogin={(r: string) => setRole(r)}
                     onGoSignup={() => navigation.navigate("Signup" as never)}
-		    onForgotPassword={() => navigation.navigate("ForgotPassword" as never)}
+                    onForgotPassword={() => navigation.navigate("ForgotPassword" as never)}
+                    onVerifyEmail={(email: string) => navigation.navigate("RegistrationVerify" as never, { email, emailSent: true } as never)}
                   />
                 )}
               </Stack.Screen>
@@ -86,7 +94,21 @@ export default function App() {
                 {({ navigation }) => (
                   <SignupScreen
                     onBack={() => navigation.goBack()}
+                    onPendingVerification={(email: string, emailSent: boolean) =>
+                      navigation.navigate("RegistrationVerify" as never, { email, emailSent } as never)
+                    }
                     onSignedUp={(r: string) => setRole(r)}
+                  />
+                )}
+              </Stack.Screen>
+
+              <Stack.Screen name="RegistrationVerify">
+                {({ navigation, route }) => (
+                  <RegistrationVerifyScreen
+                    email={(route.params as any)?.email || ""}
+                    emailSent={(route.params as any)?.emailSent ?? false}
+                    onBack={() => navigation.goBack()}
+                    onVerified={() => navigation.navigate("Login" as never)}
                   />
                 )}
               </Stack.Screen>

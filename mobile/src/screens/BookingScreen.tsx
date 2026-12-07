@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { View, Text, Pressable, Alert, Platform, ActivityIndicator, Keyboard } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import DateTimePicker from "@react-native-community/datetimepicker";
@@ -54,6 +54,9 @@ export default function BookingScreen({
   const [showPicker, setShowPicker] = useState(false);
   const [loading, setLoading] = useState(true);
   const [booking, setBooking] = useState(false);
+  const [slotCounts, setSlotCounts] = useState<Record<string, number>>({});
+  const [availabilityLoading, setAvailabilityLoading] = useState(false);
+  const [availabilityError, setAvailabilityError] = useState(false);
   const [isKeyboardVisible, setKeyboardVisible] = useState(false);
 
   const insets = useSafeAreaInsets();
@@ -95,7 +98,34 @@ export default function BookingScreen({
     if (selectedDoctor && (selectedDoctor.nightStartMinute == null || selectedDoctor.nightEndMinute == null) && shift === "NIGHT") setShift("MORNING");
   }, [selectedDoctor, shift]);
 
-  const slots = buildSlots(selectedDoctor, shift);
+  const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  useEffect(() => {
+    let active = true;
+    if (!selectedDoctor) { setSlotCounts({}); setAvailabilityError(false); setAvailabilityLoading(false); return; }
+    setAvailabilityLoading(true);
+    setAvailabilityError(false);
+    setTimeSlot(null);
+    const refreshAvailability = async (initial = false) => {
+      try {
+        const { data } = await api.get("/api/appointments/availability", { params: { doctorId: selectedDoctor.id, date: dateKey, shift } });
+        if (!active) return;
+        const counts = data.counts || {};
+        setSlotCounts(counts);
+        setTimeSlot((current) => current && Number(counts[String(current.minute)] || 0) >= 2 ? null : current);
+        setAvailabilityError(false);
+      } catch (error: any) {
+        if (!active) return;
+        setAvailabilityError(true);
+        if (initial) Alert.alert("Couldn't check available slots", error?.response?.data?.error || "Please check your connection and reopen booking.");
+      } finally { if (active) setAvailabilityLoading(false); }
+    };
+    void refreshAvailability(true);
+    // Keep open booking screens in sync so a filled slot disappears for everyone.
+    const timer = setInterval(() => { void refreshAvailability(false); }, 5000);
+    return () => { active = false; clearInterval(timer); };
+  }, [selectedDoctor?.id, dateKey, shift]);
+
+  const slots = useMemo(() => buildSlots(selectedDoctor, shift).filter((slot) => Number(slotCounts[String(slot.minute)] || 0) < 2), [selectedDoctor, shift, slotCounts]);
   const doctorHasNight = selectedDoctor?.nightStartMinute != null && selectedDoctor?.nightEndMinute != null;
   const dateIsToday = isToday(date);
 
@@ -111,7 +141,10 @@ export default function BookingScreen({
         doctorId: selectedDoctor.id, clinicId: clinic.id, appointmentDate: d.toISOString(), shift,
       });
       onBooked(data.appointment.id);
-    } catch (e: any) { Alert.alert("Booking failed", e?.response?.data?.error || e.message); }
+    } catch (e: any) {
+      if (e?.response?.status === 409) { setSlotCounts((current) => ({ ...current, [String(timeSlot.minute)]: 2 })); setTimeSlot(null); }
+      Alert.alert("Booking failed", e?.response?.data?.error || e.message);
+    }
     finally { setBooking(false); }
   }
 
@@ -237,16 +270,18 @@ export default function BookingScreen({
             </View>
 
             <Section title={t("timeSlot")} />
-            {slots.length === 0 ? (
+            {availabilityLoading ? (
+              <View style={{ paddingVertical: S.lg, alignItems: "center" }}><ActivityIndicator color={C.primary} /><Text style={[T.caption, { marginTop: S.sm }]}>Checking available time slots…</Text></View>
+            ) : availabilityError || slots.length === 0 ? (
               <Card style={{ marginBottom: S.lg }}>
-                <Text style={[T.caption, { textAlign: "center" }]}>No slots available in this shift.</Text>
+                <Text style={[T.caption, { textAlign: "center" }]}>{availabilityError ? "Time-slot availability could not be verified. Please reopen booking." : "No slots available in this shift."}</Text>
               </Card>
             ) : (
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: S.sm, marginBottom: S.lg }}>
                 {slots.map((slot) => {
                   const selected = timeSlot?.minute === slot.minute;
                   const past = dateIsToday && isSlotPast(date, slot.minute);
-                  const disabled = past || booking;
+                  const disabled = past || booking || availabilityLoading || availabilityError;
                   return (
                     <Pressable
                       key={slot.key}
@@ -288,7 +323,7 @@ export default function BookingScreen({
             title={t("confirmFor", { time: timeSlot?.label || "" })} 
             onPress={confirm} 
             loading={booking} 
-            disabled={!timeSlot} 
+            disabled={!timeSlot || availabilityLoading || availabilityError}
             style={{ shadowColor: C.primary, shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 5 }} 
           />
         </View>

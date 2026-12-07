@@ -1,7 +1,10 @@
-function todayAtMinutes(minutes: number): number {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d.getTime() + minutes * 60 * 1000;
+function todayAtMinutes(minutes: number, nowMs: number): number {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date(nowMs));
+  const get = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+  const dhakaMidnightUtc = Date.UTC(get("year"), get("month") - 1, get("day")) - 6 * 60 * 60 * 1000;
+  return dhakaMidnightUtc + minutes * 60 * 1000;
 }
 
 export type LiveStatusResult = {
@@ -13,7 +16,7 @@ export type LiveStatusResult = {
   doctorStartsAtMs: number;
 };
 
-const PER_PATIENT_MIN = 12;
+const PER_PATIENT_MIN = 15;
 
 export function computeLiveStatus(
   appointmentId: number,
@@ -53,7 +56,7 @@ export function computeLiveStatus(
   const myIndex = queue.findIndex((a) => Number(a.id) === targetId);
   const totalForDay = queue.length;
   const myTurnMs = (me.appointmentDate as any).epochMilliseconds;
-  const doctorStartMs = todayAtMinutes(doctorVisitStartMinute);
+  const doctorStartMs = todayAtMinutes(doctorVisitStartMinute, nowMs);
   // Doctor is "arrived" if the clock has reached the window OR staff has
   // started working the queue (any token IN_PROGRESS or COMPLETED today).
   const anyStaffAction = allTodayAppointments.some(
@@ -101,8 +104,8 @@ export function computeLiveStatus(
         a.status !== "NO_SHOW" &&
         a.status !== "CANCELLED"
     );
-  // 12 minutes per person ahead
-  const delaySec = status === "SERVING" || status === "COMPLETED" ? 0 : earlierPending.length * 12 * 60;
+  // 15-minute baseline per person ahead
+  const delaySec = status === "SERVING" || status === "COMPLETED" ? 0 : earlierPending.length * PER_PATIENT_MIN * 60;
 
   return {
     delaySeconds: delaySec,

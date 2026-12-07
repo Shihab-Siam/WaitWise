@@ -1,22 +1,32 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { View, Text, Pressable, Alert, Image, Platform, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view"; // <-- ADDED
 import * as ImagePicker from "expo-image-picker";
-import * as Google from 'expo-auth-session/providers/google';
-import * as WebBrowser from 'expo-web-browser';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { Ionicons } from "@expo/vector-icons";
 import Svg, { Path } from "react-native-svg";
 import { Screen, Header, Button, Input } from "../components/ui";
 import { api } from "../api/client";
-import { login } from "../api/auth";
-import { saveToken, saveUser } from "../store/auth";
+import { register } from "../api/auth";
+import { setToken, setRefreshToken, setUser } from "../store/auth";
 import { S, R } from "../theme";
+import { useLanguage } from "../LanguageProvider";
 import { useTheme } from "../ThemeProvider";
-import * as AuthSession from 'expo-auth-session';
+import {
+  GoogleOneTapSignIn,
+  isCancelledResponse,
+  isErrorWithCode,
+  isNoSavedCredentialFoundResponse,
+  isSuccessResponse,
+  statusCodes,
+} from "react-native-nitro-google-signin";
 
-WebBrowser.maybeCompleteAuthSession();
+// This is the same Web OAuth client ID used by the backend to verify Google ID tokens.
+GoogleOneTapSignIn.configure({
+  webClientId: "281794401002-4kum173131iutmh10as5m2bpktnjj9kr.apps.googleusercontent.com",
+  offlineAccess: false,
+});
 
 // ─── REAL GOOGLE LOGO SVG ───
 const GoogleLogo = ({ size = 20 }) => (
@@ -28,8 +38,9 @@ const GoogleLogo = ({ size = 20 }) => (
   </Svg>
 );
 
-export default function SignupScreen({ onBack, onSignedUp }: { onBack: () => void; onSignedUp: (role: string) => void }) {
+export default function SignupScreen({ onBack, onPendingVerification, onSignedUp }: { onBack: () => void; onPendingVerification: (email: string, emailSent: boolean) => void; onSignedUp: (role: string) => void }) {
   const { C, T } = useTheme();
+  const { t } = useLanguage();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
@@ -43,30 +54,70 @@ export default function SignupScreen({ onBack, onSignedUp }: { onBack: () => voi
   const [showManualForm, setShowManualForm] = useState(false);
   const insets = useSafeAreaInsets();
 
-  // ─── GOOGLE AUTH SETUP ───
-  const [request, response, promptAsync] = Google.useIdTokenAuthRequest({
-    androidClientId: '281794401002-1v9pu588k37907rhgoib3a0qhm216ien.apps.googleusercontent.com', 
-    iosClientId: '281794401002-1v9pu588k37907rhgoib3a0qhm216ien.apps.googleusercontent.com',
-    webClientId: '281794401002-vebdgjta882tgjr04uhmglcial7oa4j6.apps.googleusercontent.com',
-    redirectUri: AuthSession.makeRedirectUri({ useProxy: true }),
-  });
+  async function signInWithGoogle() {
+    if (loading) return;
 
-  useEffect(() => {
-    if (response?.type === 'success') {
-      const { id_token } = response.params;
-      handleSocialLogin('google', { idToken: id_token });
-    } else if (response?.type === 'error') {
-      Alert.alert("Google Auth Error", response.error?.message || "Unknown error");
+    setLoading(true);
+    try {
+      await GoogleOneTapSignIn.checkPlayServices();
+
+      let response = await GoogleOneTapSignIn.signIn();
+
+      if (isNoSavedCredentialFoundResponse(response)) {
+        response = await GoogleOneTapSignIn.createAccount();
+      }
+
+      if (isNoSavedCredentialFoundResponse(response)) {
+        response = await GoogleOneTapSignIn.presentExplicitSignIn();
+      }
+
+      if (isCancelledResponse(response)) {
+        Alert.alert(
+          "Google sign-in cancelled",
+          "Google closed the sign-in flow. If you selected an account and returned here, check the Android OAuth package name and EAS signing SHA-1 in Google Cloud Console.",
+        );
+        return;
+      }
+
+      if (!isSuccessResponse(response)) {
+        Alert.alert("Google Sign-In", "Google sign-in could not be completed. Please try again.");
+        return;
+      }
+
+      const idToken = response.data.idToken;
+      if (!idToken) {
+        throw new Error("Google did not return an ID token. Please try again.");
+      }
+
+      await handleSocialLogin("google", { idToken });
+    } catch (error: unknown) {
+      let message = error instanceof Error ? error.message : "Unknown Google sign-in error.";
+
+      if (isErrorWithCode(error)) {
+        if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+          message = "Google Play Services is missing or needs an update.";
+        } else if (error.code === statusCodes.DEVELOPER_ERROR) {
+          message = "Google OAuth configuration is incorrect. Check the Android package name and EAS signing SHA-1 in Google Cloud Console.";
+        }
+      }
+
+      Alert.alert("Google Sign-In Error", message);
+    } finally {
+      setLoading(false);
     }
-  }, [response]);
+  }
 
   async function handleSocialLogin(provider: 'google' | 'apple', credentials: any) {
     setLoading(true);
     try {
       const endpoint = provider === 'google' ? '/api/auth/google' : '/api/auth/apple';
       const res = await api.post(endpoint, credentials);
-      await saveToken(res.data.token);
-      await saveUser(res.data.user);
+      if (!res.data.accessToken || !res.data.refreshToken || !res.data.user) {
+        throw new Error("The server returned an incomplete sign-in response.");
+      }
+      await setToken(res.data.accessToken);
+      await setRefreshToken(res.data.refreshToken);
+      await setUser(res.data.user);
       onSignedUp(res.data.user.role);
     } catch (err: any) {
       Alert.alert(`${provider === 'google' ? 'Google' : 'Apple'} Signup Failed`, err?.response?.data?.error || err.message);
@@ -76,6 +127,13 @@ export default function SignupScreen({ onBack, onSignedUp }: { onBack: () => voi
   }
 
   async function signInWithApple() {
+    if (Platform.OS !== "ios") {
+      Alert.alert(
+        "Apple sign-in setup required",
+        "Native Apple sign-in is available on iOS. Android requires an Apple Services ID and a secure HTTPS OAuth callback, which must be configured in your Apple Developer account before this button can work on Android.",
+      );
+      return;
+    }
     try {
       const credential = await AppleAuthentication.signInAsync({
         requestedScopes: [
@@ -83,7 +141,10 @@ export default function SignupScreen({ onBack, onSignedUp }: { onBack: () => voi
           AppleAuthentication.AppleAuthenticationScope.EMAIL,
         ],
       });
-      handleSocialLogin('apple', { identityToken: credential.identityToken });
+      if (!credential.identityToken) {
+        throw new Error("Apple did not return an identity token. Please try again.");
+      }
+      await handleSocialLogin('apple', { identityToken: credential.identityToken });
     } catch (e: any) {
       if (e.code !== 'ERR_REQUEST_CANCELED') {
         Alert.alert("Apple Sign-In Error", "Apple sign-in requires an iOS device or native build.");
@@ -141,14 +202,15 @@ export default function SignupScreen({ onBack, onSignedUp }: { onBack: () => voi
         }
       }
 
-      await api.post("/api/auth/register", {
-        email: email.trim(), username: username.trim(), name: name.trim(),
-        phone: phone.trim() || undefined, password, role: "PATIENT",
+      const result = await register({
+        email: email.trim().toLowerCase(),
+        username: username.trim(),
+        name: name.trim(),
+        phone: phone.trim() || undefined,
+        password,
         profilePicUrl: finalImageUrl || undefined,
       });
-
-      const user = await login(email.trim(), password);
-      onSignedUp(user.role);
+      onPendingVerification(result.email || email.trim().toLowerCase(), result.emailSent);
     } catch (err: any) {
       const d = err?.response?.data;
       const msg = d?.details?.map((x: any) => x.message).join("\n") || d?.error || err.message;
@@ -178,9 +240,9 @@ export default function SignupScreen({ onBack, onSignedUp }: { onBack: () => voi
 
           {/* Google Button */}
           <Pressable
-            onPress={() => promptAsync()}
-            disabled={!request || loading}
-            style={[styles.socialButton, { backgroundColor: C.surface, borderColor: C.border, opacity: (!request || loading) ? 0.5 : 1 }]}
+            onPress={signInWithGoogle}
+            disabled={loading}
+            style={[styles.socialButton, { backgroundColor: C.surface, borderColor: C.border, opacity: loading ? 0.5 : 1 }]}
           >
             <GoogleLogo size={20} />
             <Text style={[T.bodyStrong, { color: C.ink }]}>{t("continueGoogle")}</Text>

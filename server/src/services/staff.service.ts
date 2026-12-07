@@ -1,10 +1,10 @@
 import { db } from "../prisma/db.ts";
 import { broadcastQueueUpdate } from "../socket/index.ts";
+import { dhakaDateKey } from "./appointment-token.service.ts";
 
 /** Compare by LOCAL calendar day — matches how seed:demo writes appointments */
 function localDateKey(ms: number): string {
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return dhakaDateKey(new Date(ms));
 }
 
 async function loadTodaysAppointments(doctorId: number, dateKey: string) {
@@ -20,7 +20,10 @@ export async function getStaffQueue(doctorId: number, dateKey: string) {
   const users = await db.orm.public.User.all();
   const userMap = new Map(users.map((u) => [u.id, u]));
 
-  const sorted = [...todays].sort((a, b) => a.tokenNumber - b.tokenNumber);
+  const sorted = [...todays].sort((a, b) => {
+    const shiftOrder = ((a as any).shift ?? "MORNING") === ((b as any).shift ?? "MORNING") ? 0 : ((a as any).shift ?? "MORNING") === "MORNING" ? -1 : 1;
+    return shiftOrder || a.tokenNumber - b.tokenNumber;
+  });
 
   const toRow = (a: any) => {
     const patient = userMap.get(a.patientId);
@@ -29,6 +32,7 @@ export async function getStaffQueue(doctorId: number, dateKey: string) {
       id: a.id,
       appointmentId: a.id,
       tokenNumber: a.tokenNumber,
+      shift: (a as any).shift ?? "MORNING",
       queueNumber: a.tokenNumber,
       status: a.status,
       patientName: patient?.name ?? "Unknown",

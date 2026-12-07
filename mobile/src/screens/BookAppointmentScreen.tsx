@@ -7,11 +7,13 @@ import { Screen, Header, Button, Card, Section } from "../components/ui";
 import { api } from "../api/client";
 import { S, R } from "../theme";
 import { useTheme } from "../ThemeProvider";
+import { useLanguage } from "../LanguageProvider";
 
 export default function BookAppointmentScreen({
   onBack, onOpenClinic,
 }: { onBack: () => void; onOpenClinic: (clinicId: number) => void }) {
   const { C, T } = useTheme();
+  const { t } = useLanguage();
   const [clinics, setClinics] = useState<any[]>([]);
   const [doctors, setDoctors] = useState<any[]>([]);
   const [selectedClinic, setSelectedClinic] = useState<any>(null);
@@ -62,7 +64,7 @@ export default function BookAppointmentScreen({
               const active = selectedClinic?.id === c.id;
               return (
                 <Pressable key={c.id} onPress={() => pickClinic(c)} style={{ marginBottom: S.sm }}>
-                  <Card style={{ borderColor: active ? C.primary : C.border, borderWidth: active ? 1.5 : 1, backgroundColor: active ? C.primaryBg : C.surface }}>
+                  <Card style={{ borderColor: active ? C.primary : C.border, borderWidth: active ? 1.5 : 1, backgroundColor: active ? C.primaryTint : C.surface }}>
                     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                       <View style={{ flex: 1 }}>
                         <Text style={T.bodyStrong}>{c.name}</Text>
@@ -86,7 +88,7 @@ export default function BookAppointmentScreen({
                   const active = selectedDoctor?.id === d.id;
                   return (
                     <Pressable key={d.id} onPress={() => setSelectedDoctor(d)} style={{ marginBottom: S.sm }}>
-                      <Card style={{ borderColor: active ? C.primary : C.border, borderWidth: active ? 1.5 : 1, backgroundColor: active ? C.primaryBg : C.surface }}>
+                      <Card style={{ borderColor: active ? C.primary : C.border, borderWidth: active ? 1.5 : 1, backgroundColor: active ? C.primaryTint : C.surface }}>
                         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                           <View style={{ flex: 1 }}>
                             <Text style={T.bodyStrong}>{d.name}</Text>

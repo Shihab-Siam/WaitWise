@@ -18,8 +18,8 @@ type UserRecord = {
   role: UserRole;
   emailVerified: boolean;
   phoneVerified: boolean;
-  createdAt: Date;
-  updatedAt: Date;
+  createdAt: Temporal.Instant;
+  updatedAt: Temporal.Instant;
 };
 
 function sanitize(user: UserRecord) {
@@ -28,7 +28,7 @@ function sanitize(user: UserRecord) {
 }
 
 function issueTokens(user: UserRecord) {
-  const payload = { sub: user.id, email: user.email, role: user.role };
+  const payload = { sub: user.id, email: user.email, role: user.role, emailVerified: user.emailVerified };
   return {
     accessToken: signAccessToken(payload),
     refreshToken: signRefreshToken(payload),
@@ -60,7 +60,7 @@ export async function registerUser(input: RegisterInput) {
     profilePicUrl: input.profilePicUrl ?? null,
   })) as UserRecord;
 
-  return { user: sanitize(user), ...issueTokens(user) };
+  return { user: sanitize(user) };
 }
 
 export async function loginUser(input: LoginInput) {
@@ -75,6 +75,13 @@ export async function loginUser(input: LoginInput) {
   const ok = await verifyPassword(input.password, user.passwordHash);
   if (!ok) {
     throw Object.assign(new Error("Invalid email or password"), { status: 401 });
+  }
+
+  if (!user.emailVerified) {
+    throw Object.assign(new Error("Please verify your email address before signing in."), {
+      status: 403,
+      code: "EMAIL_NOT_VERIFIED",
+    });
   }
 
   return { user: sanitize(user), ...issueTokens(user) };
@@ -94,6 +101,9 @@ export async function refreshTokens(refreshToken: string) {
 
   if (!user) {
     throw Object.assign(new Error("User not found"), { status: 401 });
+  }
+  if (user.role === "PATIENT" && !user.emailVerified) {
+    throw Object.assign(new Error("Please verify your email address before signing in."), { status: 403 });
   }
 
   return { user: sanitize(user), ...issueTokens(user) };
@@ -118,4 +128,9 @@ export async function findUserById(id: number): Promise<UserRecord | null> {
 export async function checkUsernameAvailable(username: string) {
   const existing = await db.orm.public.User.where({ username }).first();
   return { username, available: !existing };
+}
+
+/** Creates the same token response shape for verified social-auth users. */
+export function createUserSession(user: UserRecord) {
+  return { user: sanitize(user), ...issueTokens(user) };
 }

@@ -21,22 +21,41 @@ export async function register(input: {
   password: string;
   name: string;
   phone?: string;
-}): Promise<StoredUser> {
-  const { data } = await api.post<AuthResponse>("/api/auth/register", input);
-  await setToken(data.accessToken);
-  await setRefreshToken(data.refreshToken);
-  await setUser(data.user);
-  return data.user;
-}
-
-export async function requestPasswordReset(email: string) {
-  const { data } = await api.post("/api/auth/forgot-password", { email });
+  profilePicUrl?: string;
+}): Promise<{ pendingVerification: boolean; email: string; emailSent: boolean }> {
+  const { data } = await api.post("/api/auth/register", input);
   return data;
 }
 
-export async function resetPassword(email: string, code: string, newPassword: string) {
+export async function resendRegistrationCode(email: string) {
+  const { data } = await api.post("/api/auth/register/resend-otp", { email });
+  return data;
+}
+
+export async function verifyRegistrationCode(email: string, code: string) {
+  const { data } = await api.post("/api/auth/register/verify-otp", { email, code });
+  return data;
+}
+
+export type PasswordResetChannel = "EMAIL" | "PHONE";
+
+export async function requestPasswordReset(identifier: string, channel: PasswordResetChannel) {
+  const { data } = await api.post("/api/auth/forgot-password", {
+    identifier,
+    channel,
+  });
+  return data;
+}
+
+export async function resetPassword(
+  identifier: string,
+  channel: PasswordResetChannel,
+  code: string,
+  newPassword: string
+) {
   const { data } = await api.post("/api/auth/reset-password", {
-    email,
+    identifier,
+    channel,
     code,
     newPassword,
   });

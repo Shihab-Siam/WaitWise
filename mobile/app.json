@@ -21,11 +21,6 @@
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION"
       ],
-      "config": {
-        "googleMaps": {
-          "apiKey": "REPLACE_WITH_ENV"
-        }
-      },
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0B1220"
@@ -43,13 +38,21 @@
         {
           "locationWhenInUsePermission": "WaitWise uses your location to show travel time to clinics."
         }
-      ]
+      ],
+      [
+        "react-native-nitro-google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.WAITWISE_IOS_CLIENT_ID_PENDING"
+        }
+      ],
+      "expo-apple-authentication"
     ],
     "extra": {
       "eas": {
         "projectId": "b46b4208-5d5a-48b9-b69b-9cd3d02215d5"
       }
     },
-    "owner": "shihab-siams-team"
+    "owner": "shihab-siams-team",
+    "scheme": "waitwise"
   }
 }

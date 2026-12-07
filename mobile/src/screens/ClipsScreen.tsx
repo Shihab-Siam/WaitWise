@@ -69,7 +69,7 @@ export default function ClipsScreen({ navigation }: { navigation: any }) {
 
                 {/* Video Details */}
                 <View style={{ padding: S.md }}>
-		  <Text className={[T.bodyStrong, { fontSize: 15 }]}>
+		  <Text style={[T.bodyStrong, { fontSize: 15 }]}>
 		    {clip.title}
 		  </Text>
                   {clip.description && (

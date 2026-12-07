@@ -56,8 +56,6 @@ export default function AppointmentConfirmScreen({
   if (loading) return <LoadingScreen />;
   if (!appointment) return <Screen><View style={{ flex: 1, justifyContent: "center", padding: S.xxl }}><Text style={T.h2}>Appointment not found</Text></View></Screen>;
 
-  const conf = prediction?.prediction ? confMeta(prediction.prediction.confidence) : null;
-
   return (
     <Screen>
       <ScrollView contentContainerStyle={{ padding: S.lg, paddingTop: S.lg, paddingBottom: insets.bottom + S.xxl }}>
@@ -127,7 +125,7 @@ export default function AppointmentConfirmScreen({
           )}
         </Card>
 
-        {prediction?.prediction && conf && (
+        {prediction?.prediction && (
           <Card style={{ marginBottom: S.md }}>
             <Text style={T.micro}>{t("estimatedWait")}</Text>
             <Text style={[T.display, { marginTop: 4 }]}>
@@ -135,10 +133,17 @@ export default function AppointmentConfirmScreen({
                 ? `${Math.floor(prediction.prediction.predictedMinutes / 60)}h ${prediction.prediction.predictedMinutes % 60}m`
                 : `~${prediction.prediction.predictedMinutes} min`}
             </Text>
-            <Text style={[T.caption, { marginTop: 4, marginBottom: S.md }]}>
-              {t("range")}: {prediction.prediction.predictedRangeMinutes[0]}–{prediction.prediction.predictedRangeMinutes[1]} min
-            </Text>
-            <Badge label={`${Math.round(prediction.prediction.confidence * 100)}% ${t("confidence")} · ${conf.label}`} variant={conf.variant} dot />
+            {Array.isArray(prediction.prediction.predictedRangeMinutes) &&
+		  prediction.prediction.predictedRangeMinutes.length >= 2 && (
+		    <Text style={[T.caption, { marginTop: 4, marginBottom: S.md }]}>
+		      {t("range")}: {prediction.prediction.predictedRangeMinutes[0]}–{prediction.prediction.predictedRangeMinutes[1]} min
+		    </Text>
+		  )}
+		<Badge
+		  label="Experimental estimate · Simulated-data model"
+		  variant="warning"
+		  dot
+		/>
           </Card>
         )}
 

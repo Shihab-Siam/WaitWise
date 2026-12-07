@@ -11,8 +11,9 @@ export const sqlPool = new Pool({
   connectionString,
   max: Number(process.env['PG_POOL_MAX'] ?? 10),
   idleTimeoutMillis: 30_000,
-  connectionTimeoutMillis: 10_000,
-  // Render/managed PostgreSQL URLs commonly specify sslmode=require.
+  connectionTimeoutMillis: 20_000,
+  keepAlive: true,
+  keepAliveInitialDelayMillis: 10_000,
   ssl: /sslmode=require/i.test(connectionString)
     ? { rejectUnauthorized: false }
     : undefined,

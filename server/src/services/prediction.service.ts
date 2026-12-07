@@ -75,7 +75,7 @@ async function predictionPayload(doctorId: number, date: string, shift: "MORNING
       predictedMinutes,
       predictedRangeMinutes: null,
       confidence: null,
-      basedOnSamples: predictionSource === "TENSORFLOW_LITE_SIMULATED" ? 6000 : 0,
+      basedOnSamples: 0,
       source: predictionSource,
       evaluation: modelEvaluation,
       reliabilityNotice: predictionSource === "TENSORFLOW_LITE_SIMULATED"

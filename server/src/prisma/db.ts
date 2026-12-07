@@ -1,3 +1,4 @@
+import { sqlPool } from './sql.ts';
 import 'temporal-polyfill/full/global'; // must be first
 import 'dotenv/config';
 import postgres from '@prisma/orm-postgres/runtime';
@@ -59,5 +60,5 @@ type RuntimeContract =
 
 export const db = postgres<RuntimeContract>({
   contractJson,
-  url: process.env['DATABASE_URL']!,
+  pg: sqlPool,
 });

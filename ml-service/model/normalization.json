@@ -1,23 +1,25 @@
 {
-    "features": [
-        "people_ahead",
-        "avg_service_minutes",
-        "current_delay_minutes",
-        "walk_in_extra_minutes",
-        "is_night_shift"
-    ],
-    "mean": [
-        9.011041641235352,
-        18.79042625427246,
-        18.773958206176758,
-        0.0,
-        0.5008333325386047
-    ],
-    "variance": [
-        30.037168502807617,
-        5.221073627471924,
-        385.8666076660156,
-        0.0,
-        0.2499992847442627
-    ]
+  "features": [
+    "people_ahead",
+    "avg_service_minutes",
+    "current_delay_minutes",
+    "walk_in_extra_minutes",
+    "is_night_shift"
+  ],
+  "mean": [
+    9.051084518432617,
+    18.84906005859375,
+    18.887615203857422,
+    7.134069919586182,
+    0.49395328760147095
+  ],
+  "std": [
+    5.464627742767334,
+    2.261629104614258,
+    19.81427574157715,
+    7.478490829467773,
+    0.49997618794441223
+  ],
+  "target": "actual_wait_minutes",
+  "units": "minutes"
 }

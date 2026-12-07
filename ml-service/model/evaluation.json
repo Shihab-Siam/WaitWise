@@ -1,21 +1,14 @@
 {
-    "model": "WaitWise TensorFlow Regression",
-    "dataset": "SIMULATED_NOT_REAL_PATIENT_DATA",
-    "total_records": 6000,
-    "training_records": 4800,
-    "testing_records": 1200,
-    "features": [
-        "people_ahead",
-        "avg_service_minutes",
-        "current_delay_minutes",
-        "walk_in_extra_minutes",
-        "is_night_shift"
-    ],
-    "target": "actual_wait_minutes",
-    "model_mae_minutes": 8.635345458984375,
-    "model_rmse_minutes": 11.585329025660537,
-    "baseline_mae_minutes": 16.59505844116211,
-    "baseline_rmse_minutes": 23.71626793460754,
-    "mae_improvement_percent": 47.96435644019543,
-    "real_world_validated": false
+  "model": "WaitWise TensorFlow Lite wait-time regressor",
+  "dataset": "synthetic_wait_times.csv",
+  "data_source": "SIMULATED_NOT_REAL_PATIENT_DATA",
+  "training_rows": 4796,
+  "test_rows": 1204,
+  "real_training_samples": 0,
+  "test_mae_minutes": 8.713,
+  "test_rmse_minutes": 11.622,
+  "queue_baseline_mae_minutes": 16.115,
+  "queue_baseline_rmse_minutes": 22.944,
+  "beats_baseline_mae": true,
+  "interpretation": "Metrics apply only to simulated evaluation data; they are not real-clinic accuracy."
 }

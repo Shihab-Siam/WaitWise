@@ -1,0 +1,21 @@
+{
+    "model": "WaitWise TensorFlow Regression",
+    "dataset": "SIMULATED_NOT_REAL_PATIENT_DATA",
+    "total_records": 6000,
+    "training_records": 4800,
+    "testing_records": 1200,
+    "features": [
+        "people_ahead",
+        "avg_service_minutes",
+        "current_delay_minutes",
+        "walk_in_extra_minutes",
+        "is_night_shift"
+    ],
+    "target": "actual_wait_minutes",
+    "model_mae_minutes": 8.635345458984375,
+    "model_rmse_minutes": 11.585329025660537,
+    "baseline_mae_minutes": 16.59505844116211,
+    "baseline_rmse_minutes": 23.71626793460754,
+    "mae_improvement_percent": 47.96435644019543,
+    "real_world_validated": false
+}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -19,6 +19,7 @@ import { Screen, Badge, Card, EmptyState, ThemeToggle } from "../components/ui";
 import { BottomTabBar } from "../components/ui/BottomTabBar";
 import { useTheme } from "../ThemeProvider";
 import { api } from "../api/client";
+import { getPredictionForAppointment, PredictionResult } from "../api/predictions";
 import { getUser, StoredUser } from "../store/auth";
 import AnnouncementBanner from "../components/common/AnnouncementBanner";
 import { S, R } from "../theme";
@@ -124,6 +125,8 @@ export default function PatientHomeScreen({
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [mlPredictions, setMlPredictions] = useState<Record<number, PredictionResult["prediction"]>>({});
+  const predictionRequestedAt = useRef<Record<number, number>>({});
   const insets = useSafeAreaInsets();
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -168,6 +171,29 @@ export default function PatientHomeScreen({
       setAppointments(active.map((a: Appointment) => ({
         ...a, predictedMinutes: a.estimatedWaitMinutes ?? null,
       })));
+
+      // Request experimental ML estimates only for today's active appointments.
+      // A 30-second per-appointment cooldown prevents the 5-second queue refresh
+      // from repeatedly calling the inference service.
+      const nowMs = Date.now();
+      const todayAppointments = active.filter((a: Appointment) =>
+        getDhakaDateKey(a.appointmentDate) === todayKey
+      );
+      for (const appointment of todayAppointments) {
+        const lastRequested = predictionRequestedAt.current[appointment.id] ?? 0;
+        if (nowMs - lastRequested < 30000) continue;
+        predictionRequestedAt.current[appointment.id] = nowMs;
+        getPredictionForAppointment(Number(appointment.id))
+          .then((result) => {
+            setMlPredictions((previous) => ({
+              ...previous,
+              [appointment.id]: result.prediction,
+            }));
+          })
+          .catch((error) => {
+            console.warn("Could not load experimental wait prediction:", error?.message ?? error);
+          });
+      }
     } catch (error) {
       console.error("Failed to load patient appointments:", error);
     }
@@ -687,8 +713,15 @@ export default function PatientHomeScreen({
                         </Text>
 
                         <Text style={[T.bodyStrong, { fontSize: 16 }]}>
-                          {countdown ?? (["SERVING", "NOW"].includes(a.liveStatus) ? t("now") : fmtWait(a.estimatedWaitMinutes ?? a.predictedMinutes))}
+                          {countdown ?? (["SERVING", "NOW"].includes(a.liveStatus) ? t("now") : fmtWait(mlPredictions[a.id]?.predictedMinutes ?? a.estimatedWaitMinutes ?? a.predictedMinutes))}
                         </Text>
+                        {!countdown && mlPredictions[a.id] && (
+                          <Text style={[T.caption, { color: C.ink3, fontSize: 10, maxWidth: 190, textAlign: "right" }]}>
+                            {mlPredictions[a.id]?.source === "TENSORFLOW_LITE_SIMULATED"
+                              ? "Experimental ML estimate · simulated data"
+                              : "Queue-engine estimate"}
+                          </Text>
+                        )}
                       </View>
                     </View>
 
